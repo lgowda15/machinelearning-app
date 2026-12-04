@@ -119,3 +119,29 @@ class TestPredictionValidation:
         body = response.json()
         assert body["code"] == "not_found"
         assert "kmeans" in body["message"]
+
+
+@pytest.mark.parametrize("reduce", [False, True])
+def test_boolean_column_trains_and_predicts(client, reduce):
+    rows = [f"{i},{i % 2 == 0},{i % 3 == 0},{i % 2}" for i in range(60)]
+    csv = "\n".join(["a,flag,other,label", *rows]).encode()
+    upload = client.post(
+        "/api/data/upload",
+        files={"file": ("bool.csv", csv, "text/csv")},
+        data={"target_column": "label"},
+    )
+    data_id = upload.json()["data_id"]
+    if reduce:
+        response = client.post(
+            f"/api/data/{data_id}/reduce-dimensions", json={"apply": True},
+        )
+        assert response.status_code == 200
+
+    training_id = _train(client, data_id, "logistic_regression")
+    features = pd.DataFrame(
+        {"a": [1, 2], "flag": [True, False], "other": [False, True]},
+    )
+    response = _predict(client, training_id, "logistic_regression", features)
+
+    assert response.status_code == 200
+    assert len(response.json()["predictions"]) == 2

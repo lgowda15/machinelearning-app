@@ -115,7 +115,9 @@ class FittedPreprocessors:
         if self.categorical_columns:
             # The imputer was fit jointly on all categorical columns, so it
             # must be applied to all of them at once, not one at a time.
-            imputed = self.categorical_imputer.transform(df[self.categorical_columns])
+            imputed = self.categorical_imputer.transform(
+                df[self.categorical_columns].astype(object),
+            )
             categorical_df = pd.DataFrame(
                 imputed, columns=self.categorical_columns, index=df.index,
             )
@@ -181,7 +183,9 @@ def _fit_pipeline(X_df: pd.DataFrame) -> tuple[FittedPreprocessors, np.ndarray]:
         numeric = numeric_imputer.fit_transform(X_df[numeric_columns])
 
     categorical_imputer = None
-    categorical_df = X_df[categorical_columns].copy()
+    # astype(object): SimpleImputer rejects bool dtype; True/False columns are
+    # ordinary categories.
+    categorical_df = X_df[categorical_columns].astype(object)
     if categorical_columns:
         categorical_imputer = SimpleImputer(strategy="most_frequent")
         categorical_df[:] = categorical_imputer.fit_transform(categorical_df)
@@ -225,8 +229,8 @@ def count_model_features(df: pd.DataFrame, target_column: str | None) -> int | N
     """Number of columns the models would receive after encoding, before any
     PCA. Fitted on all rows for counting only; nothing trains on this fit.
 
-    Returns None when the pipeline cannot encode the data (for example a
-    boolean column), so that profiling such a dataset still succeeds.
+    Returns None when the pipeline cannot encode the data, so that profiling
+    such a dataset still succeeds.
     """
     X_df = df.drop(columns=[target_column]) if target_column is not None else df
     if X_df.shape[1] == 0:

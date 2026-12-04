@@ -263,12 +263,12 @@ class TestPcaProfile:
         body = client.post(f"/api/data/samples/{sample_id}").json()
         assert body["pca_offered"] is offered
 
-    def test_boolean_column_still_uploads_without_an_offer(self, client):
+    def test_boolean_column_is_encoded_as_a_category(self, client):
         df = _wide_low_rank_df()
         df["flag"] = [True, False] * 30
         body = self._profile(client, df)
-        assert body["n_model_features"] is None
-        assert body["pca_offered"] is False
+        assert body["n_model_features"] == 22
+        assert body["pca_offered"] is True
 
     def test_get_reflects_applied_then_cleared_reduction(self, client):
         data_id = self._profile(client, _wide_low_rank_df())["data_id"]
