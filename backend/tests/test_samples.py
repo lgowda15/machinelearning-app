@@ -38,6 +38,15 @@ def test_blobs_loads_with_no_target():
     assert len(df) >= 50
 
 
+def test_breast_cancer_loads_as_wide_binary_classification():
+    sample = get_sample("breast_cancer")
+    df, target_column = sample.loader()
+    assert sample.data_type == "classification"
+    assert target_column == "diagnosis"
+    assert set(df[target_column]) == {"malignant", "benign"}
+    assert len(df.columns) - 1 == 30
+
+
 def test_every_sample_satisfies_upload_row_column_minimums():
     from app.core.eda import validate_raw_dataframe
 

@@ -1,10 +1,12 @@
 """Sample datasets shipped with the app so the demo runs without a file
-(BUILD_SESSIONS.md Session 2). Scikit-learn built-ins, one per Stage-1 data
-type (DATA_FLOW_GUIDE.md SS2) so every path is demonstrable:
+(BUILD_SESSIONS.md Session 2). Scikit-learn built-ins, covering every Stage-1
+data type (DATA_FLOW_GUIDE.md SS2) so every path is demonstrable:
 
 - iris        -- classification (3-class target)
 - diabetes    -- regression (continuous target)
 - blobs       -- clustering (synthetic, no target column)
+- breast_cancer -- classification, wide (30 features, for dimensionality
+                   reduction)
 
 Student groups never supply datasets; these are the only non-uploaded data
 the app ever serves.
@@ -13,7 +15,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import pandas as pd
-from sklearn.datasets import load_diabetes, load_iris, make_blobs
+from sklearn.datasets import (
+    load_breast_cancer,
+    load_diabetes,
+    load_iris,
+    make_blobs,
+)
 
 from app.core.errors import NotFoundError
 from app.schemas.data import DataType
@@ -48,6 +55,13 @@ def _load_blobs() -> tuple[pd.DataFrame, str | None]:
     return df, None
 
 
+def _load_breast_cancer() -> tuple[pd.DataFrame, str | None]:
+    data = load_breast_cancer(as_frame=True)
+    df = data.frame.rename(columns={"target": "diagnosis"})
+    df["diagnosis"] = df["diagnosis"].map(dict(enumerate(data.target_names)))
+    return df, "diagnosis"
+
+
 _MANIFEST: dict[str, SampleDataset] = {
     "iris": SampleDataset(
         id="iris",
@@ -69,6 +83,13 @@ _MANIFEST: dict[str, SampleDataset] = {
         description="Synthetic, unlabelled point clusters for the clustering path.",
         data_type="clustering",
         loader=_load_blobs,
+    ),
+    "breast_cancer": SampleDataset(
+        id="breast_cancer",
+        name="Breast Cancer",
+        description="30 cell-nucleus measurements; classification target 'diagnosis'.",
+        data_type="classification",
+        loader=_load_breast_cancer,
     ),
 }
 

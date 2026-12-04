@@ -138,7 +138,7 @@ class TestSamples:
         response = client.get("/api/data/samples")
         assert response.status_code == 200
         ids = {s["id"] for s in response.json()["samples"]}
-        assert ids == {"iris", "diabetes", "blobs"}
+        assert ids == {"iris", "diabetes", "blobs", "breast_cancer"}
 
     def test_load_sample_returns_eda_payload(self, client):
         response = client.post("/api/data/samples/iris")
