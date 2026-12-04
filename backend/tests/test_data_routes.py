@@ -285,3 +285,29 @@ class TestPcaProfile:
         assert body["pca_applied"] is False
         assert body["n_components"] is None
         assert body["retained_variance"] is None
+
+    def test_empty_column_beside_text_features_is_dropped(self, client):
+        df = pd.DataFrame(
+            {"empty": [None] * 60, "colour": ["a", "b"] * 30, "label": [0, 1] * 30},
+        )
+        body = self._profile(client, df)
+        assert body["n_model_features"] == 2
+
+        response = client.post(
+            "/api/training/train",
+            json={
+                "data_id": body["data_id"],
+                "models": [{"model_key": "logistic_regression"}],
+            },
+        )
+        assert response.status_code == 200
+
+    def test_no_usable_feature_column_is_a_clear_400(self, client):
+        df = pd.DataFrame({"empty": [None] * 60, "label": [0, 1] * 30})
+        response = client.post(
+            "/api/data/upload",
+            files={"file": ("d.csv", _csv_bytes(df), "text/csv")},
+            data={"target_column": "label"},
+        )
+        assert response.status_code == 400
+        assert "no columns" in response.json()["message"]

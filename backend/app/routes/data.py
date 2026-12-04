@@ -55,6 +55,7 @@ def _ingest(
     eda.validate_raw_dataframe(df)
     resolved_target = eda.resolve_target_column(df, target_column, has_target)
     data_type = eda.infer_data_type(df, resolved_target)
+    count_model_features(df, resolved_target)  # reject unencodable data before storing
     record = storage.save_dataset(df, data_type, resolved_target, source)
     return _profile(record)
 
@@ -66,9 +67,7 @@ def _profile(record: DatasetRecord) -> DataProfileResponse:
     n_model_features = count_model_features(record.df, record.target_column)
     profile.n_original_columns = _n_original_columns(record)
     profile.n_model_features = n_model_features
-    profile.pca_offered = (
-        n_model_features is not None and n_model_features > PCA_OFFER_ABOVE_N_FEATURES
-    )
+    profile.pca_offered = n_model_features > PCA_OFFER_ABOVE_N_FEATURES
     profile.pca_applied = record.pca_applied
     if record.pca_applied:
         profile.n_components = record.pca_metadata["n_components"]

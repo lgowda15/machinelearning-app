@@ -109,7 +109,10 @@ class FittedPreprocessors:
 
         if self.numeric_columns:
             numeric = self.numeric_imputer.transform(df[self.numeric_columns])
-            numeric = self.scaler.transform(numeric)
+            # scaler is None when every numeric column was empty at fit time
+            # (the imputer drops them, leaving nothing to scale).
+            if self.scaler is not None:
+                numeric = self.scaler.transform(numeric)
             pieces.append(numeric)
 
         if self.categorical_columns:
@@ -196,7 +199,7 @@ def _fit_pipeline(X_df: pd.DataFrame) -> tuple[FittedPreprocessors, np.ndarray]:
     }
 
     scaler = None
-    if numeric_columns:
+    if numeric.shape[1]:
         scaler = StandardScaler()
         numeric = scaler.fit_transform(numeric)
 
@@ -204,12 +207,14 @@ def _fit_pipeline(X_df: pd.DataFrame) -> tuple[FittedPreprocessors, np.ndarray]:
     for column in categorical_columns:
         pieces.append(encodings[column].transform(categorical_df[column]))
 
-    if not pieces:
+    X = np.hstack(pieces).astype(np.float64) if pieces else np.empty((len(X_df), 0))
+    if not X.shape[1]:
         raise DataValidationError("Dataset has no columns to build features from.")
 
-    X = np.hstack(pieces).astype(np.float64)
-
-    feature_names = list(numeric_columns)
+    # Empty numeric columns are dropped by the imputer, so name only the kept ones.
+    feature_names = (
+        list(numeric_imputer.get_feature_names_out()) if scaler is not None else []
+    )
     for column in categorical_columns:
         feature_names.extend(encodings[column].feature_names())
 
@@ -225,20 +230,16 @@ def _fit_pipeline(X_df: pd.DataFrame) -> tuple[FittedPreprocessors, np.ndarray]:
     return fitted, X
 
 
-def count_model_features(df: pd.DataFrame, target_column: str | None) -> int | None:
+def count_model_features(df: pd.DataFrame, target_column: str | None) -> int:
     """Number of columns the models would receive after encoding, before any
     PCA. Fitted on all rows for counting only; nothing trains on this fit.
 
-    Returns None when the pipeline cannot encode the data, so that profiling
-    such a dataset still succeeds.
+    Raises DataValidationError if the feature columns yield nothing to train on.
     """
     X_df = df.drop(columns=[target_column]) if target_column is not None else df
     if X_df.shape[1] == 0:
         return 0
-    try:
-        _, X = _fit_pipeline(X_df)
-    except (ValueError, DataValidationError):
-        return None
+    _, X = _fit_pipeline(X_df)
     return X.shape[1]
 
 

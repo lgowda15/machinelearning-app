@@ -71,8 +71,8 @@ class DataProfileResponse(BaseModel):
     # generated TypeScript types.
     # n_original_columns excludes the target (n_columns above includes it).
     n_original_columns: int | None = Field(default_factory=lambda: None)
-    # Columns after encoding. None if the pipeline cannot encode this data.
-    n_model_features: int | None = Field(default_factory=lambda: None)
+    # Columns after encoding.
+    n_model_features: int = Field(default_factory=lambda: 0)
     pca_offered: bool = Field(default_factory=lambda: False)
     pca_applied: bool = Field(default_factory=lambda: False)
     n_components: int | None = None
@@ -103,4 +103,4 @@ class DimensionalityReduceResponse(BaseModel):
     explained_variance_ratio: list[float] | None = None
     cumulative_explained_variance: list[float] | None = None
     n_original_columns: int
-    n_model_features: int | None
+    n_model_features: int

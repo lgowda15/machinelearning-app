@@ -364,7 +364,7 @@ export interface components {
             /** N Original Columns */
             n_original_columns?: number | null;
             /** N Model Features */
-            n_model_features?: number | null;
+            n_model_features?: number;
             /** Pca Offered */
             pca_offered?: boolean;
             /** Pca Applied */
@@ -392,7 +392,7 @@ export interface components {
             /** N Original Columns */
             n_original_columns: number;
             /** N Model Features */
-            n_model_features: number | null;
+            n_model_features: number;
         };
         /** ErrorResponse */
         ErrorResponse: {
