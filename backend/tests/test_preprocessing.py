@@ -181,26 +181,26 @@ class TestFitReducedPipeline:
         df = _low_rank_df()
         fitted = fit_reduced_pipeline(df, target_column="target")
         assert fitted.pca_transformer is not None
-        assert fitted.pca_transformer.n_components_ < 20
-        assert fitted.pca_transformer.explained_variance_ratio_.sum() >= 0.95 - 1e-9
+        assert fitted.pca_transformer.n_components_in_ < 20
+        assert sum(fitted.pca_transformer.get_visualization_data()["explained_variance_ratio"]) >= 0.95 - 1e-9
 
     def test_transform_applies_pca_and_matches_component_count(self):
         df = _low_rank_df()
         fitted = fit_reduced_pipeline(df, target_column="target")
         X = fitted.transform(df.drop(columns=["target"]))
-        assert X.shape == (len(df), fitted.pca_transformer.n_components_)
+        assert X.shape == (len(df), fitted.pca_transformer.n_components_in_)
 
     def test_feature_names_are_principal_components(self):
         df = _low_rank_df()
         fitted = fit_reduced_pipeline(df, target_column="target")
         assert fitted.feature_names == [
-            f"principal_component_{i + 1}" for i in range(fitted.pca_transformer.n_components_)
+            f"principal_component_{i + 1}" for i in range(fitted.pca_transformer.n_components_in_)
         ]
 
     def test_works_without_a_target_column(self):
         df = _low_rank_df().drop(columns=["target"])
         fitted = fit_reduced_pipeline(df, target_column=None)
-        assert fitted.pca_transformer.n_components_ < 20
+        assert fitted.pca_transformer.n_components_in_ < 20
 
 
 class TestSplitWithFittedPipeline:
@@ -213,7 +213,7 @@ class TestSplitWithFittedPipeline:
 
         assert fitted.pca_transformer is pca_before
         assert fitted.scaler is scaler_before
-        assert result.X_train.shape[1] == result.X_test.shape[1] == pca_before.n_components_
+        assert result.X_train.shape[1] == result.X_test.shape[1] == pca_before.n_components_in_
 
     def test_split_sizes_match_test_size(self):
         df = _low_rank_df(n=300)
@@ -228,4 +228,4 @@ class TestSplitWithFittedPipeline:
         result = split_with_fitted_pipeline(df, None, "clustering", fitted, test_size=0.2)
         assert result.y_train is None
         assert result.y_test is None
-        assert result.X_train.shape[1] == fitted.pca_transformer.n_components_
+        assert result.X_train.shape[1] == fitted.pca_transformer.n_components_in_

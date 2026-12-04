@@ -104,7 +104,7 @@ Used two ways:
 
 Only present for groups 1, 2, 9. Whatever JSON-safe structure they return is handed to a matching frontend chart component we build for that specific shape (SHAP bar chart, dendrogram, tree diagram). This is the one place output format is not uniform across models — by design, since these are genuinely different visual artifacts. Everything else in this document is about forcing uniformity; this is the deliberate exception.
 
-Group 15/PCA is no longer part of this list: PCA is now backend preprocessing (see the note ahead of Stage 2 above), not a trained model, so its `get_visualization_data()` is never called through the normal flow. The equivalent data — component count and explained-variance ratios — comes back directly from `POST /api/data/{data_id}/reduce-dimensions` instead.
+Group 15/PCA is no longer part of this list: PCA is now backend preprocessing (see the note ahead of Stage 2 above), not a registered model. The reduction step calls Group 15's `PCAModel` internally, so its `get_visualization_data()` output is not charted as a model result. The equivalent data — component count and explained-variance ratios — comes back directly from `POST /api/data/{data_id}/reduce-dimensions` instead.
 
 ---
 

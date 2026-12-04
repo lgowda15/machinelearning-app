@@ -120,15 +120,15 @@ def reduce_dimensions(
 
     fitted = fit_reduced_pipeline(record.df, record.target_column)
     pca = fitted.pca_transformer
-    n_components = pca.n_components_
-    explained_variance_ratio = pca.explained_variance_ratio_.tolist()
+    ratios = pca.get_visualization_data()["explained_variance_ratio"]
+    n_components = len(ratios)
 
     storage.update_dataset(
         data_id,
         pca_applied=True,
         pca_metadata={
             "n_components": n_components,
-            "explained_variance_ratio": explained_variance_ratio,
+            "explained_variance_ratio": ratios,
             "original_n_features": original_n_features,
         },
         pca_fitted=fitted,
@@ -136,6 +136,6 @@ def reduce_dimensions(
     return DimensionalityReduceResponse(
         reduction_applied=True,
         n_components=n_components,
-        explained_variance_ratio=explained_variance_ratio,
+        explained_variance_ratio=ratios,
         original_n_features=original_n_features,
     )

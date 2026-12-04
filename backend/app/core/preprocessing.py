@@ -24,13 +24,13 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
-from sklearn.decomposition import PCA
 from sklearn.impute import SimpleImputer
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from app.core.errors import DataValidationError
 from app.schemas.data import DataType
+from models.group_15_pca.model import PCAModel
 
 RANDOM_STATE = 42
 DEFAULT_TEST_SIZE = 0.2
@@ -88,7 +88,7 @@ class FittedPreprocessors:
     encodings: dict[str, _CategoricalEncoding]
     scaler: StandardScaler | None
     feature_names: list[str]
-    pca_transformer: PCA | None = None
+    pca_transformer: PCAModel | None = None
 
     def transform(self, df: pd.DataFrame) -> np.ndarray:
         """Apply the already-fitted pipeline to new data (no fitting)."""
@@ -127,7 +127,7 @@ class FittedPreprocessors:
 
         X = np.hstack(pieces).astype(np.float64)
         if self.pca_transformer is not None:
-            X = self.pca_transformer.transform(X)
+            X = self.pca_transformer.predict(X)
         return X
 
 
@@ -304,10 +304,10 @@ def fit_reduced_pipeline(df: pd.DataFrame, target_column: str | None) -> FittedP
     X_df = df.drop(columns=[target_column]) if target_column is not None else df.copy()
     fitted, X = _fit_pipeline(X_df)
 
-    pca = PCA(n_components=PCA_VARIANCE_THRESHOLD, svd_solver="full", random_state=RANDOM_STATE)
+    pca = PCAModel(n_components=PCA_VARIANCE_THRESHOLD, random_state=RANDOM_STATE)
     pca.fit(X)
     fitted.pca_transformer = pca
-    fitted.feature_names = [f"principal_component_{i + 1}" for i in range(pca.n_components_)]
+    fitted.feature_names = [f"principal_component_{i + 1}" for i in range(pca.n_components_in_)]
     return fitted
 
 
