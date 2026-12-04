@@ -78,3 +78,14 @@ class SampleDatasetInfo(BaseModel):
 
 class SampleListResponse(BaseModel):
     samples: list[SampleDatasetInfo]
+
+
+class DimensionalityReduceRequest(BaseModel):
+    apply: bool
+
+
+class DimensionalityReduceResponse(BaseModel):
+    reduction_applied: bool
+    n_components: int | None = None
+    explained_variance_ratio: list[float] | None = None
+    original_n_features: int

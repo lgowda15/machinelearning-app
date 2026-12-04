@@ -113,6 +113,29 @@ This is deliberately chosen over scanning the `models/` directory and importing 
 
 All preprocessing happens once, in `core/preprocessing.py`, and serves both the EDA view and the models. The pipeline: infer column types, impute missing values, encode categoricals, scale numeric features. Scalers and encoders are fit on the **training split only** and applied to the test split, which prevents data leakage. Models receive clean float64 arrays and perform no preprocessing themselves (see Coding Standards Section 4). Centralising this guarantees every model is compared on identically-prepared data.
 
+### Dimensionality reduction (optional, explicit, user-triggered)
+
+`POST /api/data/{data_id}/reduce-dimensions` lets the user apply PCA to a
+dataset before picking a model — an explicit action, never automatic and
+never a recommendation of which model to train afterward (the "no AutoML"
+rule still applies to model choice, not to this preprocessing step).
+`apply=true` auto-selects the number of components retaining 95% of
+variance and returns the component count and explained-variance ratios;
+`apply=false` clears any previously applied reduction.
+
+This is the one deliberate exception to "every fit is on the training split
+only": no split exists yet at this point in the flow (`test_size` isn't
+chosen until the later train request), so PCA — and, to keep its fitted
+components valid against whatever they're later applied to, the whole
+impute/encode/scale pipeline alongside it — is fit once on the **full**
+dataset and reused unchanged (transform-only) for every training run and
+prediction on that `data_id`. A dataset that never has reduction applied is
+unaffected and keeps the train-split-only fit described above. See
+`DECISIONS.md` for the full rationale.
+
+Whichever model the user then trains on a reduced dataset receives a
+`note` in its result: `"Trained on N principal components"`.
+
 ### Compatibility filter (not recommendation)
 
 The uploaded dataset is classified by shape and target into a data type: labelled with a categorical target (classification), labelled with a continuous target (regression), or unlabelled (clustering). The UI lists all twelve models and greys out those whose `model_type` cannot consume the detected data type — a clusterer on labelled classification data, for instance. This is a static compatibility check keyed on `model_type`, not a learned recommendation. The user retains the final choice among compatible models.
@@ -127,6 +150,7 @@ All endpoints exchange JSON except file uploads (multipart). Errors use a single
 |---|---|---|
 | POST | `/api/data/upload` | Upload CSV; returns EDA, detected data type, imbalance note |
 | GET | `/api/data/{data_id}` | Retrieve stored dataset profile |
+| POST | `/api/data/{data_id}/reduce-dimensions` | Fit or clear PCA dimensionality reduction on the full dataset |
 | GET | `/api/models/registry` | List all models and metadata |
 | POST | `/api/models/compatible` | Given a dataset, return compatible/incompatible models |
 | POST | `/api/training/train` | Train selected models at a given split; returns metrics |
@@ -194,7 +218,7 @@ A pull request is not reviewed until CI is green. Merging requires two approvals
 
 Testing team assignments:
 
-- **Testing #1 (Group 14):** SVM, Regression, PCA, KNN/K-Means/GMM, HMM/Naïve Bayes, DBSCAN/Hierarchical.
+- **Testing #1 (Group 14):** SVM, Regression, PCA (now backend preprocessing — see Section 5 — tested via `POST /api/data/{data_id}/reduce-dimensions` and the conformance suite's `RefPCAModel`, not the standard train flow), KNN/K-Means/GMM, HMM/Naïve Bayes, DBSCAN/Hierarchical.
 - **Testing #2 (Group 10):** LDA & QDA, CNN, Random Forest + XGBoost.
 - **Testing #3 (Group 12):** Decision Trees, ANN, RNN/LSTM/GRU.
 

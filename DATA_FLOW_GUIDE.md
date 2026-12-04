@@ -36,6 +36,12 @@ Output of this stage: a raw DataFrame plus a `data_type` label. Nothing has been
 
 This is the conversion every model depends on, and it is the one place in the whole system where "input format" gets decided once, for everyone.
 
+### Optional: dimensionality reduction ahead of Stage 2
+
+Before picking a model, the user can call `POST /api/data/{data_id}/reduce-dimensions` with `{"apply": true}` to fit PCA on the dataset (auto-selecting components for 95% retained variance), or `{"apply": false}` to clear it. This is explicit and user-triggered, never automatic.
+
+This is the **one deliberate exception** to Stage 2's "every fit is on the training split only" rule below: no split exists yet at this point (`test_size` isn't chosen until the later train request), so there is no train split to fit against. When reduction is applied, the *whole* Stage 2 pipeline — impute, encode, scale, and PCA — is fit once on the full dataset instead, and reused unchanged (transform-only) for every later training run and Stage 6 prediction on that `data_id`. A dataset that never has reduction applied is unaffected and goes through Stage 2 exactly as described below. See `DECISIONS.md` for why the whole pipeline moves with it rather than just the PCA step, and `ARCHITECTURE.md` Section 5 for the endpoint contract.
+
 What we do, in order:
 
 1. **Split.** Train/test split at the ratio the user chose (default 80/20), stratified for classification so class proportions are preserved in both halves.
@@ -96,7 +102,9 @@ Used two ways:
 
 ### 5.3 Visualization data (`get_visualization_data`, optional)
 
-Only present for groups 1, 2, 9, 15. Whatever JSON-safe structure they return is handed to a matching frontend chart component we build for that specific shape (SHAP bar chart, dendrogram, variance plot, tree diagram). This is the one place output format is not uniform across models — by design, since these are genuinely different visual artifacts. Everything else in this document is about forcing uniformity; this is the deliberate exception.
+Only present for groups 1, 2, 9. Whatever JSON-safe structure they return is handed to a matching frontend chart component we build for that specific shape (SHAP bar chart, dendrogram, tree diagram). This is the one place output format is not uniform across models — by design, since these are genuinely different visual artifacts. Everything else in this document is about forcing uniformity; this is the deliberate exception.
+
+Group 15/PCA is no longer part of this list: PCA is now backend preprocessing (see the note ahead of Stage 2 above), not a trained model, so its `get_visualization_data()` is never called through the normal flow. The equivalent data — component count and explained-variance ratios — comes back directly from `POST /api/data/{data_id}/reduce-dimensions` instead.
 
 ---
 

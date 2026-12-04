@@ -25,6 +25,7 @@ class TrainedModelResult:
     metadata: dict[str, Any]
     visualization_data: dict[str, Any] | None
     plot_data: dict[str, Any] | None
+    note: str | None = None
 
 
 @dataclass

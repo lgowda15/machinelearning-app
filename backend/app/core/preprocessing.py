@@ -15,11 +15,16 @@ integration lead for Session 2:
 - scaling: StandardScaler applies only to columns that were numeric before
   encoding. Encoded categorical columns (one-hot 0/1, or label codes) pass
   through unscaled.
+
+Dimensionality reduction (PCA) is a deliberate exception to "every fit is
+on the training split only", confirmed with the integration lead -- see
+fit_reduced_pipeline() and DECISIONS.md.
 """
 from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
+from sklearn.decomposition import PCA
 from sklearn.impute import SimpleImputer
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -30,6 +35,13 @@ from app.schemas.data import DataType
 RANDOM_STATE = 42
 DEFAULT_TEST_SIZE = 0.2
 ONE_HOT_MAX_CARDINALITY = 10
+
+# Dimensionality reduction (app/routes/data.py's /reduce-dimensions).
+PCA_VARIANCE_THRESHOLD = 0.95
+# Documented threshold for a frontend "offer reduction" prompt -- not
+# backend-enforced; a direct apply=true request always runs regardless of
+# feature count.
+PCA_MIN_FEATURES_TO_OFFER = 15
 
 
 @dataclass
@@ -61,7 +73,13 @@ class _CategoricalEncoding:
 @dataclass
 class FittedPreprocessors:
     """Everything needed to transform new data without refitting -- Stage 6
-    reuses this instead of touching the training split again."""
+    reuses this instead of touching the training split again.
+
+    pca_transformer is set only for a dataset that had dimensionality
+    reduction applied (fit_reduced_pipeline); None otherwise, and
+    transform() is then a pure impute/encode/scale pass, unchanged from
+    before PCA existed.
+    """
 
     numeric_columns: list[str]
     categorical_columns: list[str]
@@ -70,6 +88,7 @@ class FittedPreprocessors:
     encodings: dict[str, _CategoricalEncoding]
     scaler: StandardScaler | None
     feature_names: list[str]
+    pca_transformer: PCA | None = None
 
     def transform(self, df: pd.DataFrame) -> np.ndarray:
         """Apply the already-fitted pipeline to new data (no fitting)."""
@@ -106,7 +125,10 @@ class FittedPreprocessors:
         if not pieces:
             raise DataValidationError("Dataset has no columns to build features from.")
 
-        return np.hstack(pieces).astype(np.float64)
+        X = np.hstack(pieces).astype(np.float64)
+        if self.pca_transformer is not None:
+            X = self.pca_transformer.transform(X)
+        return X
 
 
 @dataclass
@@ -143,6 +165,86 @@ def _fit_categorical_encoding(column: str, train_series: pd.Series) -> _Categori
     )
 
 
+def _fit_pipeline(X_df: pd.DataFrame) -> tuple[FittedPreprocessors, np.ndarray]:
+    """Fit impute -> encode -> scale on X_df; return the fitted pipeline
+    together with X_df's own transformed float64 array.
+
+    Shared by fit_transform_split (fit on the train split) and
+    fit_reduced_pipeline (fit on the full dataset, for PCA).
+    """
+    numeric_columns, categorical_columns = _split_columns(X_df)
+
+    numeric_imputer = None
+    numeric = np.empty((len(X_df), 0))
+    if numeric_columns:
+        numeric_imputer = SimpleImputer(strategy="median")
+        numeric = numeric_imputer.fit_transform(X_df[numeric_columns])
+
+    categorical_imputer = None
+    categorical_df = X_df[categorical_columns].copy()
+    if categorical_columns:
+        categorical_imputer = SimpleImputer(strategy="most_frequent")
+        categorical_df[:] = categorical_imputer.fit_transform(categorical_df)
+
+    encodings: dict[str, _CategoricalEncoding] = {
+        column: _fit_categorical_encoding(column, categorical_df[column])
+        for column in categorical_columns
+    }
+
+    scaler = None
+    if numeric_columns:
+        scaler = StandardScaler()
+        numeric = scaler.fit_transform(numeric)
+
+    pieces = [numeric] if numeric_columns else []
+    for column in categorical_columns:
+        pieces.append(encodings[column].transform(categorical_df[column]))
+
+    if not pieces:
+        raise DataValidationError("Dataset has no columns to build features from.")
+
+    X = np.hstack(pieces).astype(np.float64)
+
+    feature_names = list(numeric_columns)
+    for column in categorical_columns:
+        feature_names.extend(encodings[column].feature_names())
+
+    fitted = FittedPreprocessors(
+        numeric_columns=numeric_columns,
+        categorical_columns=categorical_columns,
+        numeric_imputer=numeric_imputer,
+        categorical_imputer=categorical_imputer,
+        encodings=encodings,
+        scaler=scaler,
+        feature_names=feature_names,
+    )
+    return fitted, X
+
+
+def _split_raw(
+    X_df: pd.DataFrame,
+    y: pd.Series | None,
+    data_type: DataType,
+    test_size: float,
+    random_state: int,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series | None, pd.Series | None]:
+    stratify = y if data_type == "classification" else None
+    try:
+        if y is not None:
+            return train_test_split(
+                X_df, y, test_size=test_size, random_state=random_state, stratify=stratify,
+            )
+        X_train_df, X_test_df = train_test_split(
+            X_df, test_size=test_size, random_state=random_state,
+        )
+        return X_train_df, X_test_df, None, None
+    except ValueError as exc:
+        raise DataValidationError(
+            f"Could not split the data at test_size={test_size}: {exc}",
+            details={"test_size": test_size, "data_type": data_type},
+        ) from exc
+
+
 def fit_transform_split(
     df: pd.DataFrame,
     target_column: str | None,
@@ -162,93 +264,97 @@ def fit_transform_split(
         X_df = df.copy()
         y = None
 
-    stratify = y if data_type == "classification" else None
-    try:
-        if y is not None:
-            X_train_df, X_test_df, y_train_raw, y_test_raw = train_test_split(
-                X_df, y, test_size=test_size, random_state=random_state, stratify=stratify,
-            )
-        else:
-            X_train_df, X_test_df = train_test_split(
-                X_df, test_size=test_size, random_state=random_state,
-            )
-            y_train_raw = y_test_raw = None
-    except ValueError as exc:
-        raise DataValidationError(
-            f"Could not split the data at test_size={test_size}: {exc}",
-            details={"test_size": test_size, "data_type": data_type},
-        ) from exc
+    X_train_df, X_test_df, y_train_raw, y_test_raw = _split_raw(
+        X_df, y, data_type, test_size, random_state,
+    )
 
-    numeric_columns, categorical_columns = _split_columns(X_df)
-
-    numeric_imputer = None
-    numeric_train = np.empty((len(X_train_df), 0))
-    numeric_test = np.empty((len(X_test_df), 0))
-    if numeric_columns:
-        numeric_imputer = SimpleImputer(strategy="median")
-        numeric_train = numeric_imputer.fit_transform(X_train_df[numeric_columns])
-        numeric_test = numeric_imputer.transform(X_test_df[numeric_columns])
-
-    categorical_imputer = None
-    train_categorical_df = X_train_df[categorical_columns].copy()
-    test_categorical_df = X_test_df[categorical_columns].copy()
-    if categorical_columns:
-        categorical_imputer = SimpleImputer(strategy="most_frequent")
-        train_categorical_df[:] = categorical_imputer.fit_transform(train_categorical_df)
-        test_categorical_df[:] = categorical_imputer.transform(test_categorical_df)
-
-    encodings: dict[str, _CategoricalEncoding] = {
-        column: _fit_categorical_encoding(column, train_categorical_df[column])
-        for column in categorical_columns
-    }
-
-    scaler = None
-    if numeric_columns:
-        scaler = StandardScaler()
-        numeric_train = scaler.fit_transform(numeric_train)
-        numeric_test = scaler.transform(numeric_test)
-
-    train_pieces = [numeric_train] if numeric_columns else []
-    test_pieces = [numeric_test] if numeric_columns else []
-    for column in categorical_columns:
-        train_pieces.append(encodings[column].transform(train_categorical_df[column]))
-        test_pieces.append(encodings[column].transform(test_categorical_df[column]))
-
-    if not train_pieces:
-        raise DataValidationError("Dataset has no columns to build features from.")
-
-    X_train = np.hstack(train_pieces).astype(np.float64)
-    X_test = np.hstack(test_pieces).astype(np.float64)
-
-    feature_names = list(numeric_columns)
-    for column in categorical_columns:
-        feature_names.extend(encodings[column].feature_names())
+    fitted, X_train = _fit_pipeline(X_train_df)
+    X_test = fitted.transform(X_test_df)
 
     y_train = y_train_raw.to_numpy() if y_train_raw is not None else None
     y_test = y_test_raw.to_numpy() if y_test_raw is not None else None
-
-    fitted = FittedPreprocessors(
-        numeric_columns=numeric_columns,
-        categorical_columns=categorical_columns,
-        numeric_imputer=numeric_imputer,
-        categorical_imputer=categorical_imputer,
-        encodings=encodings,
-        scaler=scaler,
-        feature_names=feature_names,
-    )
 
     return PreprocessingResult(
         X_train=X_train,
         X_test=X_test,
         y_train=y_train,
         y_test=y_test,
-        feature_names=feature_names,
+        feature_names=fitted.feature_names,
+        fitted=fitted,
+    )
+
+
+def fit_reduced_pipeline(df: pd.DataFrame, target_column: str | None) -> FittedPreprocessors:
+    """Fit impute -> encode -> scale -> PCA on the FULL dataset (no split).
+
+    Deliberate exception to "every fit is on the training split only"
+    (CLAUDE.md hard rule), confirmed with the integration lead: dimensionality
+    reduction happens before a model is even chosen, so no train/test split
+    exists yet to fit against. The whole pipeline -- not just PCA -- is fit
+    on the full dataset here and reused unchanged (transform-only, via
+    split_with_fitted_pipeline) for every later training run on this
+    dataset. Fitting impute/encode/scale on a train split instead would risk
+    a column-count mismatch against the already-fitted PCA components (e.g.
+    a categorical value present in the full dataset but absent from that
+    particular split). See DECISIONS.md.
+
+    n_components is chosen automatically for PCA_VARIANCE_THRESHOLD
+    (95%) retained variance.
+    """
+    X_df = df.drop(columns=[target_column]) if target_column is not None else df.copy()
+    fitted, X = _fit_pipeline(X_df)
+
+    pca = PCA(n_components=PCA_VARIANCE_THRESHOLD, svd_solver="full", random_state=RANDOM_STATE)
+    pca.fit(X)
+    fitted.pca_transformer = pca
+    fitted.feature_names = [f"principal_component_{i + 1}" for i in range(pca.n_components_)]
+    return fitted
+
+
+def split_with_fitted_pipeline(
+    df: pd.DataFrame,
+    target_column: str | None,
+    data_type: DataType,
+    fitted: FittedPreprocessors,
+    test_size: float = DEFAULT_TEST_SIZE,
+    random_state: int = RANDOM_STATE,
+) -> PreprocessingResult:
+    """Split -> transform with an already-fitted pipeline. Never refits.
+
+    Used for a dataset that had dimensionality reduction applied
+    (fit_reduced_pipeline): the impute/encode/scale/PCA pipeline was fit
+    once on the full dataset, so every training run on this data_id reuses
+    it rather than fitting a new one per train split.
+    """
+    if target_column is not None:
+        X_df = df.drop(columns=[target_column])
+        y = df[target_column]
+    else:
+        X_df = df.copy()
+        y = None
+
+    X_train_df, X_test_df, y_train_raw, y_test_raw = _split_raw(
+        X_df, y, data_type, test_size, random_state,
+    )
+
+    X_train = fitted.transform(X_train_df)
+    X_test = fitted.transform(X_test_df)
+
+    y_train = y_train_raw.to_numpy() if y_train_raw is not None else None
+    y_test = y_test_raw.to_numpy() if y_test_raw is not None else None
+
+    return PreprocessingResult(
+        X_train=X_train,
+        X_test=X_test,
+        y_train=y_train,
+        y_test=y_test,
+        feature_names=fitted.feature_names,
         fitted=fitted,
     )
 
 
 def transform_new(df: pd.DataFrame, fitted: FittedPreprocessors) -> np.ndarray:
     """Stage 6: transform brand-new data with an already-trained model's
-    fitted imputer/encoder/scaler. Never refits. Rejects a column mismatch
-    before the model ever sees the data."""
+    fitted imputer/encoder/scaler(/PCA). Never refits. Rejects a column
+    mismatch before the model ever sees the data."""
     return fitted.transform(df)

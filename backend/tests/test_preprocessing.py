@@ -8,7 +8,9 @@ import pytest
 from app.core.errors import DataValidationError
 from app.core.preprocessing import (
     ONE_HOT_MAX_CARDINALITY,
+    fit_reduced_pipeline,
     fit_transform_split,
+    split_with_fitted_pipeline,
     transform_new,
 )
 
@@ -156,3 +158,74 @@ def test_determinism_same_seed_same_output():
     b = fit_transform_split(df, "label", "classification")
     np.testing.assert_array_equal(a.X_train, b.X_train)
     np.testing.assert_array_equal(a.X_test, b.X_test)
+
+
+def _low_rank_df(n=300, n_features=20, n_latent=3, seed=42, noise_scale=0.01):
+    """A wide numeric dataset whose real structure is n_latent-dimensional,
+    so 95%-variance PCA should keep far fewer than n_features components."""
+    rng = np.random.default_rng(seed)
+    latent = rng.standard_normal((n, n_latent))
+    projection = rng.standard_normal((n_latent, n_features))
+    X = latent @ projection + rng.standard_normal((n, n_features)) * noise_scale
+    df = pd.DataFrame(X, columns=[f"f{i}" for i in range(n_features)])
+    df["target"] = rng.integers(0, 2, n)
+    return df
+
+
+class TestFitReducedPipeline:
+    """PCA as a preprocessing step (app/routes/data.py's
+    /reduce-dimensions), fit on the full dataset -- see
+    fit_reduced_pipeline's own docstring for why."""
+
+    def test_selects_fewer_components_than_original_features_for_95pct_variance(self):
+        df = _low_rank_df()
+        fitted = fit_reduced_pipeline(df, target_column="target")
+        assert fitted.pca_transformer is not None
+        assert fitted.pca_transformer.n_components_ < 20
+        assert fitted.pca_transformer.explained_variance_ratio_.sum() >= 0.95 - 1e-9
+
+    def test_transform_applies_pca_and_matches_component_count(self):
+        df = _low_rank_df()
+        fitted = fit_reduced_pipeline(df, target_column="target")
+        X = fitted.transform(df.drop(columns=["target"]))
+        assert X.shape == (len(df), fitted.pca_transformer.n_components_)
+
+    def test_feature_names_are_principal_components(self):
+        df = _low_rank_df()
+        fitted = fit_reduced_pipeline(df, target_column="target")
+        assert fitted.feature_names == [
+            f"principal_component_{i + 1}" for i in range(fitted.pca_transformer.n_components_)
+        ]
+
+    def test_works_without_a_target_column(self):
+        df = _low_rank_df().drop(columns=["target"])
+        fitted = fit_reduced_pipeline(df, target_column=None)
+        assert fitted.pca_transformer.n_components_ < 20
+
+
+class TestSplitWithFittedPipeline:
+    def test_never_refits_and_train_test_share_component_count(self):
+        df = _low_rank_df()
+        fitted = fit_reduced_pipeline(df, target_column="target")
+        pca_before, scaler_before = fitted.pca_transformer, fitted.scaler
+
+        result = split_with_fitted_pipeline(df, "target", "classification", fitted, test_size=0.2)
+
+        assert fitted.pca_transformer is pca_before
+        assert fitted.scaler is scaler_before
+        assert result.X_train.shape[1] == result.X_test.shape[1] == pca_before.n_components_
+
+    def test_split_sizes_match_test_size(self):
+        df = _low_rank_df(n=300)
+        fitted = fit_reduced_pipeline(df, target_column="target")
+        result = split_with_fitted_pipeline(df, "target", "classification", fitted, test_size=0.2)
+        assert result.X_train.shape[0] == 240
+        assert result.X_test.shape[0] == 60
+
+    def test_clustering_data_with_no_target(self):
+        df = _low_rank_df().drop(columns=["target"])
+        fitted = fit_reduced_pipeline(df, target_column=None)
+        result = split_with_fitted_pipeline(df, None, "clustering", fitted, test_size=0.2)
+        assert result.y_train is None
+        assert result.y_test is None
+        assert result.X_train.shape[1] == fitted.pca_transformer.n_components_

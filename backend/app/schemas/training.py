@@ -33,6 +33,10 @@ class TrainedModelResponse(BaseModel):
     # model-owned (DATA_FLOW_GUIDE.md SS5.3). None for classifier and
     # dimensionality_reducer, whose charts are fed entirely by `metrics`.
     plot_data: dict[str, Any] | None
+    # "Trained on N principal components" when this dataset had
+    # dimensionality reduction applied (POST /api/data/{id}/reduce-dimensions);
+    # None otherwise.
+    note: str | None = None
 
 
 class TrainResponse(BaseModel):

@@ -16,6 +16,7 @@ from typing import Literal
 import pandas as pd
 
 from app.core.errors import NotFoundError
+from app.core.preprocessing import FittedPreprocessors
 
 DataType = Literal["classification", "regression", "clustering"]
 
@@ -28,6 +29,13 @@ class DatasetRecord:
     target_column: str | None
     source: str  # original filename, or "sample:<id>"
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    # Dimensionality reduction (POST /api/data/{data_id}/reduce-dimensions).
+    # pca_fitted is the actual fitted impute/encode/scale/PCA pipeline,
+    # reused (transform-only) by every training run and by Stage 6
+    # prediction on this dataset -- see app.core.preprocessing.
+    pca_applied: bool = False
+    pca_metadata: dict | None = None
+    pca_fitted: FittedPreprocessors | None = None
 
 
 _STORE: dict[str, DatasetRecord] = {}
@@ -58,6 +66,20 @@ def get_dataset(data_id: str) -> DatasetRecord:
             f"No dataset found for data_id '{data_id}'.",
             details={"data_id": data_id},
         )
+    return record
+
+
+def update_dataset(
+    data_id: str,
+    *,
+    pca_applied: bool,
+    pca_metadata: dict | None,
+    pca_fitted: FittedPreprocessors | None,
+) -> DatasetRecord:
+    record = get_dataset(data_id)
+    record.pca_applied = pca_applied
+    record.pca_metadata = pca_metadata
+    record.pca_fitted = pca_fitted
     return record
 
 

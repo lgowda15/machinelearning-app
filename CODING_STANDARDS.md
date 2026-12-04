@@ -275,6 +275,8 @@ return np.array([0, 0, 1, 1])
 
 **Dimensionality reduction (Group 15, PCA)** is the exception: `predict` returns the transformed matrix of shape `(n_samples, n_components)`, and the metadata carries `explained_variance_ratio`. Document this in your README so the backend renders a variance plot rather than a prediction table.
 
+> **Integration-team note (added post-submission, does not change the interface above):** Group 15's `PCAModel` remains a conforming `BaseModel` implementation exactly as specified here — nothing about their submission changed. What changed is that the integration team, at the user's explicit instruction, now runs PCA as an automatic backend preprocessing step (`POST /api/data/{data_id}/reduce-dimensions`, `app/core/preprocessing.py`) rather than registering it as a user-selectable trained model. `dimensionality_reducer` therefore has no live registered model in the running app; the interface this document defines for it is still exercised directly against the reference implementation (`backend/tests/reference_models/ref_pca.py`) by the conformance suite. See `DECISIONS.md` for the full rationale and `ARCHITECTURE.md` Section 5 for the new endpoint's contract. This does not change anything for the other 11 groups, or for any future dimensionality-reduction submission.
+
 ---
 
 ## 8. Metadata contract

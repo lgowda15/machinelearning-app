@@ -166,3 +166,59 @@ class TestSamples:
         response = client.post("/api/data/samples/does-not-exist")
         assert response.status_code == 404
         assert response.json()["code"] == "not_found"
+
+
+def _wide_low_rank_df(n=60, n_features=20, n_latent=3, seed=0):
+    """A wide numeric dataset whose real structure is n_latent-dimensional,
+    so 95%-variance PCA should keep far fewer than n_features components."""
+    rng = np.random.default_rng(seed)
+    latent = rng.standard_normal((n, n_latent))
+    projection = rng.standard_normal((n_latent, n_features))
+    X = latent @ projection + rng.standard_normal((n, n_features)) * 0.01
+    df = pd.DataFrame(X, columns=[f"f{i}" for i in range(n_features)])
+    df["label"] = rng.integers(0, 2, n)
+    return df
+
+
+class TestReduceDimensions:
+    def _upload(self, client, df, **form):
+        response = client.post(
+            "/api/data/upload",
+            files={"file": ("wide.csv", _csv_bytes(df), "text/csv")},
+            data=form,
+        )
+        assert response.status_code == 200
+        return response.json()["data_id"]
+
+    def test_apply_true_fits_pca_and_returns_component_count(self, client):
+        data_id = self._upload(client, _wide_low_rank_df(), target_column="label")
+        response = client.post(f"/api/data/{data_id}/reduce-dimensions", json={"apply": True})
+        assert response.status_code == 200
+        body = response.json()
+        assert body["reduction_applied"] is True
+        assert body["original_n_features"] == 20
+        assert body["n_components"] < 20
+        assert len(body["explained_variance_ratio"]) == body["n_components"]
+        assert sum(body["explained_variance_ratio"]) >= 0.95 - 1e-6
+
+    def test_apply_false_returns_original_feature_count_only(self, client):
+        data_id = self._upload(client, _wide_low_rank_df(), target_column="label")
+        response = client.post(f"/api/data/{data_id}/reduce-dimensions", json={"apply": False})
+        assert response.status_code == 200
+        assert response.json() == {
+            "reduction_applied": False,
+            "n_components": None,
+            "explained_variance_ratio": None,
+            "original_n_features": 20,
+        }
+
+    def test_no_target_dataset_counts_all_columns(self, client):
+        df = _wide_low_rank_df().drop(columns=["label"])
+        data_id = self._upload(client, df, has_target="false")
+        response = client.post(f"/api/data/{data_id}/reduce-dimensions", json={"apply": False})
+        assert response.json()["original_n_features"] == 20
+
+    def test_unknown_data_id_returns_404(self, client):
+        response = client.post("/api/data/does-not-exist/reduce-dimensions", json={"apply": True})
+        assert response.status_code == 404
+        assert response.json()["code"] == "not_found"

@@ -12,7 +12,7 @@ from app.core import storage, training_store
 from app.core.compatibility import incompatibility_reason
 from app.core.errors import DataValidationError, NotFoundError
 from app.core.metrics import compute_metrics, compute_plot_data
-from app.core.preprocessing import fit_transform_split
+from app.core.preprocessing import fit_transform_split, split_with_fitted_pipeline
 from app.core.registry import REGISTRY
 from app.core.training_store import TrainedModelResult
 from app.schemas.errors import ErrorResponse
@@ -73,6 +73,7 @@ def _train_one(
     X_test,
     y_train,
     y_test,
+    note: str | None,
 ) -> TrainedModelResult:
     model = _instantiate(spec.model_key, spec.hyperparameters)
     fit_y = None if model_type in _UNSUPERVISED_MODEL_TYPES else y_train
@@ -103,6 +104,7 @@ def _train_one(
         metadata=metadata,
         visualization_data=visualization_data,
         plot_data=plot_data,
+        note=note,
     )
 
 
@@ -119,6 +121,7 @@ def _to_response(result: TrainedModelResult) -> TrainedModelResponse:
         feature_importance=md["feature_importance"],
         visualization_data=result.visualization_data,
         plot_data=result.plot_data,
+        note=result.note,
     )
 
 
@@ -132,12 +135,23 @@ def train(request: TrainRequest) -> TrainResponse:
         for spec in request.models
     }
 
-    split = fit_transform_split(
-        record.df,
-        target_column=record.target_column,
-        data_type=record.data_type,
-        test_size=request.test_size,
-    )
+    if record.pca_applied:
+        split = split_with_fitted_pipeline(
+            record.df,
+            target_column=record.target_column,
+            data_type=record.data_type,
+            fitted=record.pca_fitted,
+            test_size=request.test_size,
+        )
+        note = f"Trained on {split.X_train.shape[1]} principal components"
+    else:
+        split = fit_transform_split(
+            record.df,
+            target_column=record.target_column,
+            data_type=record.data_type,
+            test_size=request.test_size,
+        )
+        note = None
 
     results = [
         _train_one(
@@ -147,6 +161,7 @@ def train(request: TrainRequest) -> TrainResponse:
             split.X_test,
             split.y_train,
             split.y_test,
+            note,
         )
         for spec in request.models
     ]

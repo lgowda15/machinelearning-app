@@ -1,9 +1,10 @@
 """Upload and EDA endpoints (ARCHITECTURE.md SS6, BUILD_SESSIONS.md Session 2).
 
-POST /api/data/upload            -- upload a CSV, get back its EDA profile
-GET  /api/data/{data_id}         -- retrieve a previously stored profile
-GET  /api/data/samples           -- list the shipped sample datasets
-POST /api/data/samples/{id}      -- load a sample dataset as if it were uploaded
+POST /api/data/upload                     -- upload a CSV, get back its EDA profile
+GET  /api/data/{data_id}                  -- retrieve a previously stored profile
+GET  /api/data/samples                    -- list the shipped sample datasets
+POST /api/data/samples/{id}               -- load a sample dataset as if it were uploaded
+POST /api/data/{data_id}/reduce-dimensions -- fit/clear PCA dimensionality reduction
 """
 import io
 
@@ -12,11 +13,18 @@ from fastapi import APIRouter, File, Form, UploadFile
 
 from app.core import eda, storage
 from app.core.errors import DataValidationError
+from app.core.preprocessing import fit_reduced_pipeline
 from app.core.samples import SampleDataset
 from app.core.samples import get_sample as get_sample_dataset
 from app.core.samples import list_samples as list_sample_datasets
 from app.core.storage import DatasetRecord
-from app.schemas.data import DataProfileResponse, SampleDatasetInfo, SampleListResponse
+from app.schemas.data import (
+    DataProfileResponse,
+    DimensionalityReduceRequest,
+    DimensionalityReduceResponse,
+    SampleDatasetInfo,
+    SampleListResponse,
+)
 from app.schemas.errors import ErrorResponse
 
 router = APIRouter(
@@ -90,3 +98,44 @@ def load_sample(sample_id: str) -> DataProfileResponse:
 @router.get("/{data_id}", response_model=DataProfileResponse)
 def get_data(data_id: str) -> DataProfileResponse:
     return _profile(storage.get_dataset(data_id))
+
+
+def _original_n_features(record: DatasetRecord) -> int:
+    n_columns = len(record.df.columns)
+    return n_columns - 1 if record.target_column is not None else n_columns
+
+
+@router.post("/{data_id}/reduce-dimensions", response_model=DimensionalityReduceResponse)
+def reduce_dimensions(
+    data_id: str, request: DimensionalityReduceRequest,
+) -> DimensionalityReduceResponse:
+    record = storage.get_dataset(data_id)
+    original_n_features = _original_n_features(record)
+
+    if not request.apply:
+        storage.update_dataset(data_id, pca_applied=False, pca_metadata=None, pca_fitted=None)
+        return DimensionalityReduceResponse(
+            reduction_applied=False, original_n_features=original_n_features,
+        )
+
+    fitted = fit_reduced_pipeline(record.df, record.target_column)
+    pca = fitted.pca_transformer
+    n_components = pca.n_components_
+    explained_variance_ratio = pca.explained_variance_ratio_.tolist()
+
+    storage.update_dataset(
+        data_id,
+        pca_applied=True,
+        pca_metadata={
+            "n_components": n_components,
+            "explained_variance_ratio": explained_variance_ratio,
+            "original_n_features": original_n_features,
+        },
+        pca_fitted=fitted,
+    )
+    return DimensionalityReduceResponse(
+        reduction_applied=True,
+        n_components=n_components,
+        explained_variance_ratio=explained_variance_ratio,
+        original_n_features=original_n_features,
+    )
