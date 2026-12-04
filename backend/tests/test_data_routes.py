@@ -196,8 +196,13 @@ class TestReduceDimensions:
         assert response.status_code == 200
         body = response.json()
         assert body["reduction_applied"] is True
-        assert body["original_n_features"] == 20
+        assert body["n_original_columns"] == 20
+        assert body["n_model_features"] == 20
         assert body["n_components"] < 20
+        cumulative = body["cumulative_explained_variance"]
+        assert len(cumulative) == body["n_components"]
+        assert cumulative == sorted(cumulative)
+        assert cumulative[-1] >= 0.95 - 1e-6
         assert len(body["explained_variance_ratio"]) == body["n_components"]
         assert sum(body["explained_variance_ratio"]) >= 0.95 - 1e-6
 
@@ -209,16 +214,74 @@ class TestReduceDimensions:
             "reduction_applied": False,
             "n_components": None,
             "explained_variance_ratio": None,
-            "original_n_features": 20,
+            "cumulative_explained_variance": None,
+            "n_original_columns": 20,
+            "n_model_features": 20,
         }
 
     def test_no_target_dataset_counts_all_columns(self, client):
         df = _wide_low_rank_df().drop(columns=["label"])
         data_id = self._upload(client, df, has_target="false")
         response = client.post(f"/api/data/{data_id}/reduce-dimensions", json={"apply": False})
-        assert response.json()["original_n_features"] == 20
+        assert response.json()["n_original_columns"] == 20
 
     def test_unknown_data_id_returns_404(self, client):
         response = client.post("/api/data/does-not-exist/reduce-dimensions", json={"apply": True})
         assert response.status_code == 404
         assert response.json()["code"] == "not_found"
+
+
+class TestPcaProfile:
+    def _profile(self, client, df, **form):
+        response = client.post(
+            "/api/data/upload",
+            files={"file": ("d.csv", _csv_bytes(df), "text/csv")},
+            data=form or {"target_column": "label"},
+        )
+        assert response.status_code == 200
+        return response.json()
+
+    @pytest.mark.parametrize(("n_features", "offered"), [(15, False), (16, True)])
+    def test_offered_only_above_15_features(self, client, n_features, offered):
+        body = self._profile(client, _wide_low_rank_df(n_features=n_features))
+        assert body["n_model_features"] == n_features
+        assert body["pca_offered"] is offered
+
+    def test_threshold_counts_features_after_encoding(self, client):
+        df = _wide_low_rank_df(n_features=12)
+        df.insert(0, "colour", ["a", "b", "c", "d"] * 15)
+        body = self._profile(client, df)
+        assert body["n_original_columns"] == 13
+        assert body["n_model_features"] == 16
+        assert body["pca_offered"] is True
+
+    @pytest.mark.parametrize(
+        ("sample_id", "offered"),
+        [("iris", False), ("diabetes", False), ("blobs", False), ("breast_cancer", True)],
+    )
+    def test_offer_on_samples(self, client, sample_id, offered):
+        body = client.post(f"/api/data/samples/{sample_id}").json()
+        assert body["pca_offered"] is offered
+
+    def test_boolean_column_still_uploads_without_an_offer(self, client):
+        df = _wide_low_rank_df()
+        df["flag"] = [True, False] * 30
+        body = self._profile(client, df)
+        assert body["n_model_features"] is None
+        assert body["pca_offered"] is False
+
+    def test_get_reflects_applied_then_cleared_reduction(self, client):
+        data_id = self._profile(client, _wide_low_rank_df())["data_id"]
+        url = f"/api/data/{data_id}/reduce-dimensions"
+
+        reduced = client.post(url, json={"apply": True}).json()
+        body = client.get(f"/api/data/{data_id}").json()
+        assert body["pca_applied"] is True
+        assert body["n_components"] == reduced["n_components"]
+        assert body["retained_variance"] == reduced["cumulative_explained_variance"][-1]
+
+        client.post(url, json={"apply": False})
+        body = client.get(f"/api/data/{data_id}").json()
+        assert body["pca_applied"] is False
+        assert body["n_components"] is None
+        assert body["retained_variance"] is None

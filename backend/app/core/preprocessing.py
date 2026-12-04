@@ -38,10 +38,10 @@ ONE_HOT_MAX_CARDINALITY = 10
 
 # Dimensionality reduction (app/routes/data.py's /reduce-dimensions).
 PCA_VARIANCE_THRESHOLD = 0.95
-# Documented threshold for a frontend "offer reduction" prompt -- not
-# backend-enforced; a direct apply=true request always runs regardless of
-# feature count.
-PCA_MIN_FEATURES_TO_OFFER = 15
+# The dataset profile sets pca_offered only when the model-ready feature count
+# (after encoding) is strictly above this. The reduce-dimensions endpoint
+# itself is unrestricted.
+PCA_OFFER_ABOVE_N_FEATURES = 15
 
 
 @dataclass
@@ -219,6 +219,23 @@ def _fit_pipeline(X_df: pd.DataFrame) -> tuple[FittedPreprocessors, np.ndarray]:
         feature_names=feature_names,
     )
     return fitted, X
+
+
+def count_model_features(df: pd.DataFrame, target_column: str | None) -> int | None:
+    """Number of columns the models would receive after encoding, before any
+    PCA. Fitted on all rows for counting only; nothing trains on this fit.
+
+    Returns None when the pipeline cannot encode the data (for example a
+    boolean column), so that profiling such a dataset still succeeds.
+    """
+    X_df = df.drop(columns=[target_column]) if target_column is not None else df
+    if X_df.shape[1] == 0:
+        return 0
+    try:
+        _, X = _fit_pipeline(X_df)
+    except (ValueError, DataValidationError):
+        return None
+    return X.shape[1]
 
 
 def _split_raw(

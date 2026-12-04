@@ -8,12 +8,17 @@ POST /api/data/{data_id}/reduce-dimensions -- fit/clear PCA dimensionality reduc
 """
 import io
 
+import numpy as np
 import pandas as pd
 from fastapi import APIRouter, File, Form, UploadFile
 
 from app.core import eda, storage
 from app.core.errors import DataValidationError
-from app.core.preprocessing import fit_reduced_pipeline
+from app.core.preprocessing import (
+    PCA_OFFER_ABOVE_N_FEATURES,
+    count_model_features,
+    fit_reduced_pipeline,
+)
 from app.core.samples import SampleDataset
 from app.core.samples import get_sample as get_sample_dataset
 from app.core.samples import list_samples as list_sample_datasets
@@ -55,9 +60,20 @@ def _ingest(
 
 
 def _profile(record: DatasetRecord) -> DataProfileResponse:
-    return eda.profile_dataset(
+    profile = eda.profile_dataset(
         record.data_id, record.df, record.data_type, record.target_column, record.source,
     )
+    n_model_features = count_model_features(record.df, record.target_column)
+    profile.n_original_columns = _n_original_columns(record)
+    profile.n_model_features = n_model_features
+    profile.pca_offered = (
+        n_model_features is not None and n_model_features > PCA_OFFER_ABOVE_N_FEATURES
+    )
+    profile.pca_applied = record.pca_applied
+    if record.pca_applied:
+        profile.n_components = record.pca_metadata["n_components"]
+        profile.retained_variance = record.pca_metadata["cumulative_explained_variance"][-1]
+    return profile
 
 
 def _sample_info(sample: SampleDataset) -> SampleDatasetInfo:
@@ -100,7 +116,7 @@ def get_data(data_id: str) -> DataProfileResponse:
     return _profile(storage.get_dataset(data_id))
 
 
-def _original_n_features(record: DatasetRecord) -> int:
+def _n_original_columns(record: DatasetRecord) -> int:
     n_columns = len(record.df.columns)
     return n_columns - 1 if record.target_column is not None else n_columns
 
@@ -110,18 +126,22 @@ def reduce_dimensions(
     data_id: str, request: DimensionalityReduceRequest,
 ) -> DimensionalityReduceResponse:
     record = storage.get_dataset(data_id)
-    original_n_features = _original_n_features(record)
+    n_original_columns = _n_original_columns(record)
+    n_model_features = count_model_features(record.df, record.target_column)
 
     if not request.apply:
         storage.update_dataset(data_id, pca_applied=False, pca_metadata=None, pca_fitted=None)
         return DimensionalityReduceResponse(
-            reduction_applied=False, original_n_features=original_n_features,
+            reduction_applied=False,
+            n_original_columns=n_original_columns,
+            n_model_features=n_model_features,
         )
 
     fitted = fit_reduced_pipeline(record.df, record.target_column)
     pca = fitted.pca_transformer
     ratios = pca.get_visualization_data()["explained_variance_ratio"]
     n_components = len(ratios)
+    cumulative = np.cumsum(ratios).tolist()
 
     storage.update_dataset(
         data_id,
@@ -129,7 +149,7 @@ def reduce_dimensions(
         pca_metadata={
             "n_components": n_components,
             "explained_variance_ratio": ratios,
-            "original_n_features": original_n_features,
+            "cumulative_explained_variance": cumulative,
         },
         pca_fitted=fitted,
     )
@@ -137,5 +157,7 @@ def reduce_dimensions(
         reduction_applied=True,
         n_components=n_components,
         explained_variance_ratio=ratios,
-        original_n_features=original_n_features,
+        cumulative_explained_variance=cumulative,
+        n_original_columns=n_original_columns,
+        n_model_features=n_model_features,
     )

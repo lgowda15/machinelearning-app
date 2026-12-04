@@ -113,7 +113,7 @@ class TestTrainOnReducedDataset:
         data_id = _load_sample(client, "iris")
         reduced = _reduce_dimensions(client, data_id)
         assert reduced["reduction_applied"] is True
-        assert reduced["original_n_features"] == 4
+        assert reduced["n_original_columns"] == 4
 
         response = _train(client, data_id, "logistic_regression")
         assert response.status_code == 200

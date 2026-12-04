@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/data/{data_id}/reduce-dimensions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reduce Dimensions */
+        post: operations["reduce_dimensions_api_data__data_id__reduce_dimensions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/models/registry": {
         parameters: {
             query?: never;
@@ -344,6 +361,38 @@ export interface components {
             /** Columns */
             columns: components["schemas"]["ColumnSummary"][];
             class_imbalance?: components["schemas"]["ImbalanceInfo"] | null;
+            /** N Original Columns */
+            n_original_columns?: number | null;
+            /** N Model Features */
+            n_model_features?: number | null;
+            /** Pca Offered */
+            pca_offered?: boolean;
+            /** Pca Applied */
+            pca_applied?: boolean;
+            /** N Components */
+            n_components?: number | null;
+            /** Retained Variance */
+            retained_variance?: number | null;
+        };
+        /** DimensionalityReduceRequest */
+        DimensionalityReduceRequest: {
+            /** Apply */
+            apply: boolean;
+        };
+        /** DimensionalityReduceResponse */
+        DimensionalityReduceResponse: {
+            /** Reduction Applied */
+            reduction_applied: boolean;
+            /** N Components */
+            n_components?: number | null;
+            /** Explained Variance Ratio */
+            explained_variance_ratio?: number[] | null;
+            /** Cumulative Explained Variance */
+            cumulative_explained_variance?: number[] | null;
+            /** N Original Columns */
+            n_original_columns: number;
+            /** N Model Features */
+            n_model_features: number | null;
         };
         /** ErrorResponse */
         ErrorResponse: {
@@ -528,6 +577,8 @@ export interface components {
             plot_data: {
                 [key: string]: unknown;
             } | null;
+            /** Note */
+            note?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -703,6 +754,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataProfileResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reduce_dimensions_api_data__data_id__reduce_dimensions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                data_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DimensionalityReduceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DimensionalityReduceResponse"];
                 };
             };
             /** @description Bad Request */
