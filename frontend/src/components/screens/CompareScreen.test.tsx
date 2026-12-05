@@ -68,7 +68,7 @@ const trainingResults: TrainResponse = {
 describe("CompareScreen", () => {
   it("shows a notice with no trained results", () => {
     render(<Harness trainingResults={null} />);
-    expect(screen.getByText("Train at least one model before comparing results.")).toBeInTheDocument();
+    expect(screen.getByText("Train at least two models before comparing their results.")).toBeInTheDocument();
   });
 
   it("explains a mixed-type selection instead of sending a request", async () => {
@@ -78,8 +78,9 @@ describe("CompareScreen", () => {
     await user.click(screen.getByText("Logistic Regression"));
     await user.click(screen.getByText("K-Means"));
 
+    expect(screen.getByText("Models cannot be compared together")).toBeInTheDocument();
     expect(
-      screen.getByText(/These models aren't comparable: classifier, clusterer are different model types\./),
+      screen.getByText(/Your current selection contains classifier, clusterer\./),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Compare selected models/ })).toBeDisabled();
     expect(POST).not.toHaveBeenCalled();

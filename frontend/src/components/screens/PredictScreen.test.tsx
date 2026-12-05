@@ -145,7 +145,7 @@ describe("PredictScreen", () => {
     render(<Harness profile={profile} trainingResults={trainingResults} />);
 
     await user.click(screen.getByRole("button", { name: "Enter values" }));
-    await user.type(screen.getByLabelText(/^a /), "1");
+    await user.type(screen.getByLabelText(/^01\s*a$/), "1");
     await user.click(screen.getByRole("button", { name: "Predict" }));
 
     expect(
@@ -176,8 +176,8 @@ describe("PredictScreen", () => {
     render(<Harness profile={profile} trainingResults={trainingResults} />);
 
     await user.click(screen.getByRole("button", { name: "Enter values" }));
-    await user.type(screen.getByLabelText(/^a /), "1");
-    await user.type(screen.getByLabelText(/^b /), "2");
+    await user.type(screen.getByLabelText(/^01\s*a$/), "1");
+    await user.type(screen.getByLabelText(/^02\s*b$/), "2");
     await user.click(screen.getByRole("button", { name: "Predict" }));
 
     await waitFor(() => expect(POST).toHaveBeenCalledTimes(1));
