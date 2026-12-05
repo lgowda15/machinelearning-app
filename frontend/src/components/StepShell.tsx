@@ -3,7 +3,7 @@ import { DownloadReportButton } from "./DownloadReportButton";
 import { Logo } from "./Logo";
 import { StepIndicator } from "./StepIndicator";
 import type { CycleState } from "../lib/report/types";
-import type { StepId, View } from "../types/steps";
+import type { View } from "../types/steps";
 
 interface StepShellProps {
   view: View;
@@ -14,7 +14,8 @@ interface StepShellProps {
   onBack: () => void;
   onForward: () => void;
   renderStart: () => ReactNode;
-  renderStep: (step: StepId) => ReactNode;
+  renderStep: (step: Exclude<View, "start">) => ReactNode;
+  reduceStep?: { reachable: boolean; onNavigate: () => void };
   cycle: CycleState;
 }
 
@@ -36,6 +37,7 @@ export function StepShell({
   renderStart,
   renderStep,
   cycle,
+  reduceStep,
 }: StepShellProps) {
   const isStart = view === "start";
 
@@ -44,11 +46,18 @@ export function StepShell({
       {/* Header */}
       <header className="relative flex h-14 shrink-0 items-center border-b border-black/20 bg-navy-900 px-6">
   {/* Centered step navigation */}
-  <div className="absolute left-1/2 w-max max-w-[calc(100%-7rem)] -translate-x-1/2">
+  <div
+    className={
+      "absolute w-max max-w-[calc(100%-7rem)] " +
+      // The extra step needs the room left of the report button.
+      (reduceStep ? "left-6" : "left-1/2 -translate-x-1/2")
+    }
+  >
     <StepIndicator
       currentStep={isStart ? null : view}
       maxStepIndexReached={isStart ? -1 : maxStepIndexReached}
       onNavigate={onNavigateToStep}
+      reduce={reduceStep}
     />
   </div>
 
