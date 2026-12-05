@@ -14,11 +14,19 @@ group_01_decision_trees ships four classifier algorithms (CART, CHAID, ID3,
 oblique) in one folder, each registered under its own plain algorithm-name
 key -- same convention as group_03's rnn/lstm/gru entries.
 
-group_15_pca supplies a real PCA implementation, so it takes over the "pca"
-key from RefPCAModel (the dimensionality_reducer conformance reference).
-RefPCAModel's file is untouched in backend/tests/reference_models/ and can
-still be imported directly by anything that wants the reference
-specifically -- it's just no longer in the live manifest.
+group_15_pca supplied a real PCA implementation and originally took over the
+"pca" key from RefPCAModel (the dimensionality_reducer conformance
+reference) the same way group_05/KMeansModel does below. At the user's
+explicit instruction, PCA was later converted from a trainable model to a
+backend preprocessing step (app/core/preprocessing.py's
+fit_reduced_pipeline, exposed via POST /api/data/{data_id}/reduce-dimensions)
+and its manifest entry was removed -- see DECISIONS.md. dimensionality_reducer
+has no live registered model as a result; the metrics/plot_data switch branch
+for that model_type (app/core/metrics.py) and the conformance suite still
+exercise it via RefPCAModel directly, same precedent as
+RefKMeansModel/RefLinearRegressionModel below. group_15_pca's own folder and
+PCAModel class are untouched and still pass validate_submission.py -- only
+the registry entry was removed.
 
 group_11_lda_qda ships two classifier algorithms (LDA, QDA) in one folder,
 each registered under its own plain algorithm-name key -- same convention
@@ -131,7 +139,6 @@ from models.group_09_dbscan_hierarchical.hierarchical import (
 from models.group_11_lda_qda.lda import LDAModel
 from models.group_11_lda_qda.qda import QDAModel
 from models.group_13_svm.model import SVMModel
-from models.group_15_pca.model import PCAModel
 
 logger = logging.getLogger(__name__)
 
@@ -139,7 +146,6 @@ logger = logging.getLogger(__name__)
 MODEL_MANIFEST: dict[str, type] = {
     "logistic_regression": LogisticRegressionModel,
     "kmeans": KMeansModel,
-    "pca": PCAModel,
     "rnn": RNNModel,
     "lstm": LSTMModel,
     "gru": GRUModel,

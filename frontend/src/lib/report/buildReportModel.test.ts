@@ -259,3 +259,27 @@ describe("buildReportModel", () => {
     expect(() => buildReportModel(baseCycle({ trainingResults: null }))).toThrow(/trained model/);
   });
 });
+
+describe("buildReportModel PCA line", () => {
+  it("says PCA was not applied", () => {
+    expect(buildReportModel(baseCycle()).preprocessing).toEqual({
+      pcaApplied: false,
+      pcaSummary: "PCA: not applied.",
+    });
+  });
+
+  it("gives the component count and retained variance when applied", () => {
+    const cycle = baseCycle({
+      profile: profile({ pca_applied: true, n_components: 10, retained_variance: 0.9516 }),
+    });
+    expect(buildReportModel(cycle).preprocessing).toEqual({
+      pcaApplied: true,
+      pcaSummary: "PCA: applied, 10 components retaining 95.2% of variance.",
+    });
+  });
+
+  it("throws when PCA is applied without its figures", () => {
+    const cycle = baseCycle({ profile: profile({ pca_applied: true }) });
+    expect(() => buildReportModel(cycle)).toThrow(/PCA is applied/);
+  });
+});

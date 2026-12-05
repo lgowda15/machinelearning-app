@@ -33,6 +33,12 @@ def _train(client, data_id, model_key, hyperparameters=None, test_size=None):
     return client.post("/api/training/train", json=body)
 
 
+def _reduce_dimensions(client, data_id, apply=True):
+    response = client.post(f"/api/data/{data_id}/reduce-dimensions", json={"apply": apply})
+    assert response.status_code == 200
+    return response.json()
+
+
 class TestTrainClassifier:
     def test_logistic_regression_on_iris_returns_classifier_metrics(self, client):
         data_id = _load_sample(client, "iris")
@@ -44,6 +50,8 @@ class TestTrainClassifier:
         assert 0.0 <= result["metrics"]["accuracy"] <= 1.0
         # Confusion matrix chart is fed entirely by `metrics` -- no plot_data needed.
         assert result["plot_data"] is None
+        # No dimensionality reduction was applied to this dataset.
+        assert result["note"] is None
 
 
 class TestTrainClusterer:
@@ -95,24 +103,48 @@ class TestTrainRegressor:
         assert len(plot_data["y_true"]) > 0
 
 
-class TestTrainDimensionalityReducer:
-    def test_pca_on_iris_returns_2d_predict_and_explained_variance(self, client):
+class TestTrainOnReducedDataset:
+    """PCA is a backend preprocessing step (POST
+    /api/data/{data_id}/reduce-dimensions -- app.core.preprocessing), not a
+    trainable model -- see app.core.registry. These cover a model training
+    on a dataset that had reduction applied."""
+
+    def test_classifier_on_pca_reduced_iris_gets_a_note_and_fewer_features(self, client):
         data_id = _load_sample(client, "iris")
-        response = _train(client, data_id, "pca")
+        reduced = _reduce_dimensions(client, data_id)
+        assert reduced["reduction_applied"] is True
+        assert reduced["n_original_columns"] == 4
+
+        response = _train(client, data_id, "logistic_regression")
         assert response.status_code == 200
         result = response.json()["results"][0]
-        assert result["model_type"] == "dimensionality_reducer"
-        assert len(result["metrics"]["explained_variance_ratio"]) == 2  # default n_components
-        # PCA's own get_visualization_data() is present too.
-        assert "explained_variance_ratio" in result["visualization_data"]
-        # Variance plot chart is fed entirely by `metrics` -- no plot_data needed.
-        assert result["plot_data"] is None
+        assert result["model_type"] == "classifier"
+        assert result["note"] == f"Trained on {reduced['n_components']} principal components"
 
-    def test_pca_compatible_with_labelled_and_unlabelled_data(self, client):
-        for sample_id in ("iris", "diabetes", "blobs"):
+    def test_reduction_compatible_with_labelled_and_unlabelled_data(self, client):
+        cases = [
+            ("iris", "logistic_regression"),
+            ("diabetes", "regression"),
+            ("blobs", "kmeans"),
+        ]
+        for sample_id, model_key in cases:
             data_id = _load_sample(client, sample_id)
-            response = _train(client, data_id, "pca")
+            reduced = _reduce_dimensions(client, data_id)
+            response = _train(client, data_id, model_key)
             assert response.status_code == 200, sample_id
+            result = response.json()["results"][0]
+            assert result["note"] == f"Trained on {reduced['n_components']} principal components"
+
+    def test_apply_false_clears_a_previously_applied_reduction(self, client):
+        data_id = _load_sample(client, "iris")
+        _reduce_dimensions(client, data_id, apply=True)
+        cleared = _reduce_dimensions(client, data_id, apply=False)
+        assert cleared["reduction_applied"] is False
+        assert cleared["n_components"] is None
+
+        response = _train(client, data_id, "logistic_regression")
+        assert response.status_code == 200
+        assert response.json()["results"][0]["note"] is None
 
 
 class TestTrainRequestValidation:
@@ -145,13 +177,13 @@ class TestTrainRequestValidation:
             "data_id": data_id,
             "models": [
                 {"model_key": "logistic_regression"},
-                {"model_key": "pca"},
+                {"model_key": "svm"},
             ],
         }
         response = client.post("/api/training/train", json=body)
         assert response.status_code == 200
         keys = {r["model_key"] for r in response.json()["results"]}
-        assert keys == {"logistic_regression", "pca"}
+        assert keys == {"logistic_regression", "svm"}
 
 
 class TestGetResults:

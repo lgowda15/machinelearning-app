@@ -11,7 +11,6 @@ from app.core import storage
 EXPECTED_TYPES = {
     "logistic_regression": "classifier",
     "kmeans": "clusterer",
-    "pca": "dimensionality_reducer",
     "rnn": "regressor",
     "lstm": "regressor",
     "gru": "regressor",
@@ -58,7 +57,7 @@ class TestRegistry:
 
 
 class TestCompatibility:
-    def test_classification_data_only_classifier_and_reducer_compatible(self, client):
+    def test_classification_data_only_classifier_compatible(self, client):
         data_id = _load_sample(client, "iris")
         response = client.post("/api/models/compatible", json={"data_id": data_id})
         assert response.status_code == 200
@@ -67,7 +66,7 @@ class TestCompatibility:
         incompatible = {m["key"]: m["reason"] for m in body["incompatible"]}
 
         assert compatible_keys == {
-            "logistic_regression", "pca", "cart", "chaid", "id3", "oblique_tree", "svm",
+            "logistic_regression", "cart", "chaid", "id3", "oblique_tree", "svm",
             "lda", "qda", "knn", "random_forest", "xgboost", "cnn", "ann", "hmm", "naive_bayes",
         }
         assert set(incompatible) == {
@@ -76,21 +75,21 @@ class TestCompatibility:
         }
         assert "classification" in incompatible["kmeans"]
 
-    def test_regression_data_only_regressor_and_reducer_compatible(self, client):
+    def test_regression_data_only_regressor_compatible(self, client):
         data_id = _load_sample(client, "diabetes")
         response = client.post("/api/models/compatible", json={"data_id": data_id})
         body = response.json()
         compatible_keys = {m["key"] for m in body["compatible"]}
         assert compatible_keys == {
-            "pca", "rnn", "lstm", "gru", "regression",
+            "rnn", "lstm", "gru", "regression",
         }
 
-    def test_clustering_data_clusterer_and_reducer_compatible(self, client):
+    def test_clustering_data_clusterer_compatible(self, client):
         data_id = _load_sample(client, "blobs")
         response = client.post("/api/models/compatible", json={"data_id": data_id})
         body = response.json()
         compatible_keys = {m["key"] for m in body["compatible"]}
-        assert compatible_keys == {"kmeans", "pca", "gmm", "dbscan", "hierarchical_clustering"}
+        assert compatible_keys == {"kmeans", "gmm", "dbscan", "hierarchical_clustering"}
 
     def test_clusterer_on_labelled_data_is_incompatible_with_reason_not_an_error(self, client):
         data_id = _load_sample(client, "iris")

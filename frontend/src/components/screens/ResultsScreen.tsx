@@ -67,6 +67,12 @@ export function ResultsScreen({ results }: ResultsScreenProps) {
         description="Review the performance and visual output of each trained model."
       />
 
+      {results.results[0].note && (
+        <p className="mb-3 shrink-0 rounded-panel border border-rule bg-ground px-4 py-2 text-sm text-ink">
+          {results.results[0].note}
+        </p>
+      )}
+
       {/* Overview cards */}
       <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <OverviewCard

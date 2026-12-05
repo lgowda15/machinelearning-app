@@ -37,11 +37,26 @@ export function buildReportModel(cycle: CycleState): ReportModel {
       modelDisplayNames: trainingResults.results.map((r) => r.model_name),
       generatedAt: new Date().toISOString(),
     },
-    preprocessing: {},
+    preprocessing: buildPreprocessingSection(profile),
     dataset: buildDatasetSection(profile),
     models: trainingResults.results.map(buildModelSection),
     comparison: comparisonResult ? buildComparisonSection(comparisonResult, trainingResults.results) : null,
     prediction: prediction ? buildPredictionSection(prediction, trainingResults.results) : null,
+  };
+}
+
+function buildPreprocessingSection(profile: NonNullable<CycleState["profile"]>): ReportModel["preprocessing"] {
+  if (!profile.pca_applied) {
+    return { pcaApplied: false, pcaSummary: "PCA: not applied." };
+  }
+  if (profile.n_components == null || profile.retained_variance == null) {
+    throw new Error("PCA is applied but its component count or retained variance is missing");
+  }
+  return {
+    pcaApplied: true,
+    pcaSummary:
+      `PCA: applied, ${profile.n_components} components retaining ` +
+      `${(profile.retained_variance * 100).toFixed(1)}% of variance.`,
   };
 }
 

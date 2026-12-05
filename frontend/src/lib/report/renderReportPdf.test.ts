@@ -14,7 +14,7 @@ function minimalModel(overrides: Partial<ReportModel> = {}): ReportModel {
       modelDisplayNames: ["Logistic Regression"],
       generatedAt: new Date("2026-01-01T00:00:00Z").toISOString(),
     },
-    preprocessing: {},
+    preprocessing: { pcaApplied: false, pcaSummary: "PCA: not applied." },
     dataset: {
       imbalance: undefined,
       columns: [],

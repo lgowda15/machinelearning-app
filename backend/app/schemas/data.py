@@ -66,6 +66,19 @@ class DataProfileResponse(BaseModel):
     columns: list[ColumnSummary]
     class_imbalance: ImbalanceInfo | None = None
 
+    # Dimensionality reduction state. The server always sets these;
+    # default_factory (not a plain default) keeps them optional in the
+    # generated TypeScript types.
+    # n_original_columns excludes the target (n_columns above includes it).
+    n_original_columns: int | None = Field(default_factory=lambda: None)
+    # Columns after encoding.
+    n_model_features: int = Field(default_factory=lambda: 0)
+    pca_offered: bool = Field(default_factory=lambda: False)
+    pca_applied: bool = Field(default_factory=lambda: False)
+    n_components: int | None = None
+    # Cumulative explained variance at the chosen number of components.
+    retained_variance: float | None = None
+
 
 class SampleDatasetInfo(BaseModel):
     id: str
@@ -78,3 +91,16 @@ class SampleDatasetInfo(BaseModel):
 
 class SampleListResponse(BaseModel):
     samples: list[SampleDatasetInfo]
+
+
+class DimensionalityReduceRequest(BaseModel):
+    apply: bool
+
+
+class DimensionalityReduceResponse(BaseModel):
+    reduction_applied: bool
+    n_components: int | None = None
+    explained_variance_ratio: list[float] | None = None
+    cumulative_explained_variance: list[float] | None = None
+    n_original_columns: int
+    n_model_features: int

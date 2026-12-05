@@ -15,6 +15,8 @@ interface ModelSelectionScreenProps {
   error: Error | null;
   selected: string[];
   onToggle: (key: string) => void;
+  // Set only when PCA is applied to this dataset.
+  pcaComponents?: number | null;
 }
 
 /**
@@ -33,6 +35,7 @@ export function ModelSelectionScreen({
   error,
   selected,
   onToggle,
+  pcaComponents,
 }: ModelSelectionScreenProps) {
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
   const [incompatibleExpanded, setIncompatibleExpanded] = useState(false);
@@ -70,6 +73,12 @@ export function ModelSelectionScreen({
         title="Model selection"
         description={`Detected data type: ${dataType}. Select one or more models to train.`}
       />
+
+      {pcaComponents != null && (
+        <p className="-mt-2 mb-3 shrink-0 text-xs text-muted">
+          Models will train on <span className="font-mono text-ink">{pcaComponents}</span> principal components
+        </p>
+      )}
 
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-6">
         {/* Left: compact card grid + collapsed incompatible strip */}

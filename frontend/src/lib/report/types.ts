@@ -158,9 +158,9 @@ export interface ReportModelPrediction {
 
 export interface ReportModel {
   summary: ReportModelSummary;
-  /** Static section -- fixed pipeline description, not derived from live
-   * state (plan's "Preprocessing is backend-owned" design decision). */
-  preprocessing: Record<string, never>;
+  /** The pipeline description is fixed text; only the PCA parts depend on
+   * live state. */
+  preprocessing: { pcaApplied: boolean; pcaSummary: string };
   dataset: ReportModelDataset;
   models: ReportModelModel[];
   /** Omitted entirely (not an empty section) if Compare was never visited. */

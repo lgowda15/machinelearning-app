@@ -5,11 +5,13 @@ import { CompareScreen } from "./components/screens/CompareScreen";
 import { EdaScreen } from "./components/screens/EdaScreen";
 import { ModelSelectionScreen } from "./components/screens/ModelSelectionScreen";
 import { PredictScreen } from "./components/screens/PredictScreen";
+import { ReduceScreen } from "./components/screens/ReduceScreen";
 import { ResultsScreen } from "./components/screens/ResultsScreen";
 import { StartScreen } from "./components/screens/StartScreen";
 import { TrainingScreen } from "./components/screens/TrainingScreen";
 import { UploadScreen } from "./components/screens/UploadScreen";
 import { useComparison } from "./hooks/useComparison";
+import { useDimensionReduction } from "./hooks/useDimensionReduction";
 import { useModels } from "./hooks/useModels";
 import { usePrediction } from "./hooks/usePrediction";
 import { useTraining } from "./hooks/useTraining";
@@ -18,6 +20,8 @@ import type { CycleState } from "./lib/report/types";
 import { STEPS, type StepId, type View } from "./types/steps";
 
 const DEFAULT_TEST_SIZE = 0.2;
+const EDA_INDEX = STEPS.findIndex((s) => s.id === "eda");
+const MODEL_SELECTION_INDEX = STEPS.findIndex((s) => s.id === "model-selection");
 
 function NoDatasetNotice() {
   return (
@@ -42,6 +46,7 @@ function App() {
   const trainingState = useTraining();
   const comparisonState = useComparison();
   const predictionState = usePrediction();
+  const reduction = useDimensionReduction();
   // Paired with predictionState.result at click time (see onPredictionInput
   // below) to build CycleState.prediction.inputSummary for the PDF report --
   // the one piece of the prediction cycle usePrediction's own state doesn't
@@ -52,6 +57,7 @@ function App() {
   const { reset: resetTraining } = trainingState;
   const { reset: resetComparison } = comparisonState;
   const { reset: resetPrediction } = predictionState;
+  const { reset: resetReduction, choose: chooseReduction } = reduction;
 
   // A comparison or prediction is always made against the current training
   // run. Whenever that run is invalidated (re-upload, re-profile, or a
@@ -64,18 +70,43 @@ function App() {
     resetPrediction();
   }, [resetTraining, resetComparison, resetPrediction]);
 
-  const currentStepIndex =
-    view === "start" ? -1 : STEPS.findIndex((s) => s.id === view);
+  // -1 for the views outside STEPS ("start" and "reduce").
+  const currentStepIndex = STEPS.findIndex((s) => s.id === view);
+
+  const pcaOffered = profile?.pca_offered === true;
+  const reductionChoice =
+    profile && reduction.dataId === profile.data_id ? reduction.choice : null;
+  const pcaComponents =
+    reductionChoice === true ? (reduction.preview?.nComponents ?? null) : null;
 
   const goToStepIndex = useCallback((index: number) => {
     setView(STEPS[index].id);
     setMaxStepIndexReached((m) => Math.max(m, index));
   }, []);
 
-  const handleProfile = useCallback((next: DataProfileResponse) => {
-    setProfile(next);
-    setMaxStepIndexReached(0);
-  }, []);
+  const handleProfile = useCallback(
+    (next: DataProfileResponse) => {
+      setProfile(next);
+      setMaxStepIndexReached(0);
+      resetReduction();
+    },
+    [resetReduction],
+  );
+
+  const handleChooseReduction = useCallback(
+    async (apply: boolean) => {
+      if (!profile) return;
+      if (!(await chooseReduction(profile.data_id, apply))) return;
+
+      // A different choice changes the training data, so earlier runs are stale.
+      if (apply !== (reductionChoice === true)) {
+        resetCycle();
+        setMaxStepIndexReached((m) => Math.min(m, MODEL_SELECTION_INDEX));
+      }
+      goToStepIndex(MODEL_SELECTION_INDEX);
+    },
+    [profile, chooseReduction, reductionChoice, resetCycle, goToStepIndex],
+  );
 
   useEffect(() => {
     if (!profile) return;
@@ -112,18 +143,32 @@ function App() {
     training: trainingState.results !== null,
   };
 
-  const currentStep = view === "start" ? null : (view as StepId);
+  const currentStep = view === "start" || view === "reduce" ? null : view;
 
   const currentComplete = currentStep
     ? (isStepComplete[currentStep] ?? true)
     : false;
 
-  const canGoBack = currentStepIndex > 0;
+  const canGoBack = view === "reduce" || currentStepIndex > 0;
 
   const canGoForward =
-    currentStepIndex >= 0 &&
-    currentStepIndex < STEPS.length - 1 &&
-    currentComplete;
+    view === "reduce"
+      ? reductionChoice !== null && !reduction.loading
+      : currentStepIndex >= 0 &&
+        currentStepIndex < STEPS.length - 1 &&
+        currentComplete;
+
+  const goBack = () => {
+    if (view === "reduce") setView("eda");
+    else if (view === "model-selection" && pcaOffered) setView("reduce");
+    else setView(STEPS[Math.max(0, currentStepIndex - 1)].id);
+  };
+
+  const goForward = () => {
+    if (view === "reduce") goToStepIndex(MODEL_SELECTION_INDEX);
+    else if (view === "eda" && pcaOffered) setView("reduce");
+    else goToStepIndex(Math.min(STEPS.length - 1, currentStepIndex + 1));
+  };
 
   // Assembled fresh each render from state already resident here -- no new
   // fetch layer needed (docs/plans/pdf-report.md's CycleState). Comparison's
@@ -131,7 +176,15 @@ function App() {
   // buildReportModel, straight from comparisonState.result and
   // trainingState.results -- not tracked separately here.
   const cycle: CycleState = {
-    profile,
+    profile: profile && {
+      ...profile,
+      pca_applied: pcaComponents !== null,
+      n_components: pcaComponents,
+      retained_variance:
+        pcaComponents !== null
+          ? reduction.preview?.cumulativeExplainedVariance[pcaComponents - 1]
+          : null,
+    },
     testSize,
     trainingResults: trainingState.results,
     comparisonResult: comparisonState.result,
@@ -169,18 +222,15 @@ function App() {
       onNavigateToStep={goToStepIndex}
       canGoBack={canGoBack}
       canGoForward={canGoForward}
-      onBack={() =>
-        setView(
-          STEPS[Math.max(0, currentStepIndex - 1)].id,
-        )
-      }
-      onForward={() =>
-        goToStepIndex(
-          Math.min(
-            STEPS.length - 1,
-            currentStepIndex + 1,
-          ),
-        )
+      onBack={goBack}
+      onForward={goForward}
+      reduceStep={
+        pcaOffered
+          ? {
+              reachable: reductionChoice !== null && maxStepIndexReached >= EDA_INDEX,
+              onNavigate: () => setView("reduce"),
+            }
+          : undefined
       }
       renderStart={() => null}
       cycle={cycle}
@@ -203,6 +253,17 @@ function App() {
               <NoDatasetNotice />
             );
 
+          case "reduce":
+            return profile ? (
+              <ReduceScreen
+                profile={profile}
+                reduction={reduction}
+                onChoose={handleChooseReduction}
+              />
+            ) : (
+              <NoDatasetNotice />
+            );
+
           case "model-selection":
             return profile ? (
               <ModelSelectionScreen
@@ -212,6 +273,7 @@ function App() {
                 error={modelsState.error}
                 selected={selectedModelKeys}
                 onToggle={toggleModel}
+                pcaComponents={pcaComponents}
               />
             ) : (
               <NoDatasetNotice />

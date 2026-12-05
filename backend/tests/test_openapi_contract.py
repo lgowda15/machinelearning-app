@@ -15,5 +15,6 @@ def test_data_endpoints_are_documented(client):
     paths = schema["paths"]
     assert "/api/data/upload" in paths
     assert "/api/data/{data_id}" in paths
+    assert "/api/data/{data_id}/reduce-dimensions" in paths
     assert "/api/data/samples" in paths
     assert "/api/data/samples/{sample_id}" in paths

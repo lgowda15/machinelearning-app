@@ -70,17 +70,27 @@ class TestPredictClassifier:
         assert all(abs(sum(row) - 1.0) < 1e-6 for row in body["probabilities"])
 
 
-class TestPredictDimensionalityReducer:
-    def test_predict_returns_2d_output_and_no_probabilities(self, client):
-        training_id = _train(client, _load_sample(client, "iris"), "pca")
-        response = _predict(client, training_id, "pca", _iris_features())
+class TestPredictOnReducedDataset:
+    def test_predict_on_pca_reduced_dataset_still_returns_classifier_output(self, client):
+        """PCA is applied as a preprocessing step (not a trained model, see
+        app.core.registry); predict-on-new-data still goes through the
+        normal classifier contract, with the PCA projection folded
+        invisibly into Stage 6's transform (app.core.preprocessing)."""
+        data_id = _load_sample(client, "iris")
+        reduce_response = client.post(
+            f"/api/data/{data_id}/reduce-dimensions", json={"apply": True},
+        )
+        assert reduce_response.status_code == 200
+        assert reduce_response.json()["reduction_applied"] is True
+
+        training_id = _train(client, data_id, "logistic_regression")
+        response = _predict(client, training_id, "logistic_regression", _iris_features())
 
         assert response.status_code == 200
         body = response.json()
-        assert body["model_type"] == "dimensionality_reducer"
-        assert body["probabilities"] is None
+        assert body["model_type"] == "classifier"
         assert len(body["predictions"]) == 10
-        assert len(body["predictions"][0]) == 2  # default n_components
+        assert all(abs(sum(row) - 1.0) < 1e-6 for row in body["probabilities"])
 
 
 class TestPredictionValidation:
@@ -104,8 +114,34 @@ class TestPredictionValidation:
 
     def test_unknown_model_key_in_training_run_returns_404(self, client):
         training_id = _train(client, _load_sample(client, "iris"), "logistic_regression")
-        response = _predict(client, training_id, "pca", _iris_features())
+        response = _predict(client, training_id, "kmeans", _iris_features())
         assert response.status_code == 404
         body = response.json()
         assert body["code"] == "not_found"
-        assert "pca" in body["message"]
+        assert "kmeans" in body["message"]
+
+
+@pytest.mark.parametrize("reduce", [False, True])
+def test_boolean_column_trains_and_predicts(client, reduce):
+    rows = [f"{i},{i % 2 == 0},{i % 3 == 0},{i % 2}" for i in range(60)]
+    csv = "\n".join(["a,flag,other,label", *rows]).encode()
+    upload = client.post(
+        "/api/data/upload",
+        files={"file": ("bool.csv", csv, "text/csv")},
+        data={"target_column": "label"},
+    )
+    data_id = upload.json()["data_id"]
+    if reduce:
+        response = client.post(
+            f"/api/data/{data_id}/reduce-dimensions", json={"apply": True},
+        )
+        assert response.status_code == 200
+
+    training_id = _train(client, data_id, "logistic_regression")
+    features = pd.DataFrame(
+        {"a": [1, 2], "flag": [True, False], "other": [False, True]},
+    )
+    response = _predict(client, training_id, "logistic_regression", features)
+
+    assert response.status_code == 200
+    assert len(response.json()["predictions"]) == 2

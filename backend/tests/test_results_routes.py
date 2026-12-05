@@ -55,16 +55,15 @@ class TestComparison:
         assert [m["training_id"] for m in body["models"]] == [training_id_1, training_id_2]
 
     def test_different_model_types_compare_with_empty_common_metrics(self, client):
-        iris = _load_sample(client, "iris")
-        training_id_1 = _train(client, iris, "logistic_regression")
-        training_id_2 = _train(client, iris, "pca")
+        training_id_1 = _train(client, _load_sample(client, "iris"), "logistic_regression")
+        training_id_2 = _train(client, _load_sample(client, "blobs"), "kmeans")
 
         response = client.post(
             "/api/results/comparison",
             json={
                 "models": [
                     {"training_id": training_id_1, "model_key": "logistic_regression"},
-                    {"training_id": training_id_2, "model_key": "pca"},
+                    {"training_id": training_id_2, "model_key": "kmeans"},
                 ]
             },
         )
@@ -72,7 +71,7 @@ class TestComparison:
         assert response.status_code == 200
         body = response.json()
         assert body["common_metrics"] == []
-        assert {m["model_type"] for m in body["models"]} == {"classifier", "dimensionality_reducer"}
+        assert {m["model_type"] for m in body["models"]} == {"classifier", "clusterer"}
 
     def test_unknown_training_id_returns_404(self, client):
         response = client.post(
