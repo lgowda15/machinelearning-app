@@ -124,10 +124,14 @@ export async function renderReportPdf(model: ReportModel): Promise<Blob> {
   heading("Preprocessing");
   paragraph(
     "Every dataset is imputed (median for numeric columns, mode for categorical), " +
-      "encoded, and scaled to float64 before any model sees it. Every fit -- imputer, " +
-      "encoder, scaler -- happens on the training split only; the test split is only " +
-      "ever transformed, never fit on.",
+      "encoded, and scaled to float64 before any model sees it. " +
+      (model.preprocessing.pcaApplied
+        ? "Because PCA was applied, the imputer, encoder, scaler and PCA were all fit on " +
+          "the full dataset, so test metrics are not fully isolated from the test rows."
+        : "Every fit -- imputer, encoder, scaler -- happens on the training split only; " +
+          "the test split is only ever transformed, never fit on."),
   );
+  paragraph(model.preprocessing.pcaSummary);
 
   // -- Dataset ----------------------------------------------------------------
   heading("Dataset");
