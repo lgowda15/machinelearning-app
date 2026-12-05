@@ -86,7 +86,7 @@ function trainResponse(results: TrainedModelResponse[]): TrainResponse {
 describe("ResultsScreen", () => {
   it("shows a notice with no trained results", () => {
     render(<ResultsScreen results={null} />);
-    expect(screen.getByText("Train at least one model to see results.")).toBeInTheDocument();
+    expect(screen.getByText(/Train at least one model to see its metrics and visualisations/)).toBeInTheDocument();
   });
 
   it("renders the confusion matrix for a classifier, without duplicating it as raw JSON", () => {
@@ -112,7 +112,7 @@ describe("ResultsScreen", () => {
   it("renders the variance-plot caption for a dimensionality reducer, and its model-owned visualization_data", () => {
     render(<ResultsScreen results={trainResponse([reducerResult])} />);
     expect(screen.getByText("0.9000 cumulative variance explained")).toBeInTheDocument();
-    expect(screen.getByText("Model-provided data")).toBeInTheDocument();
+    expect(screen.getByText("Model-specific output")).toBeInTheDocument();
     expect(screen.getByText("[2 values]")).toBeInTheDocument();
   });
 
