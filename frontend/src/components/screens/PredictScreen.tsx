@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Dropzone } from "../Dropzone";
 import { ScreenHeader } from "../ScreenHeader";
 import { ScreenPanel } from "../ScreenPanel";
+import { apiClient } from "../../api/client";
+import { describeApiError } from "../../api/errors";
 import { nameWithType } from "../../lib/modelType";
 import {
   buildSingleRowCsv,
@@ -59,6 +61,11 @@ export function PredictScreen({
   );
 
   const [manualMissing, setManualMissing] = useState<string[]>([]);
+
+  // "Fill with a test row": each click loads the next real row of the test split.
+  const [testRowIndex, setTestRowIndex] = useState(0);
+  const [fillLoading, setFillLoading] = useState(false);
+  const [fillError, setFillError] = useState<string | null>(null);
 
   if (!trainingResults || trainingResults.results.length === 0) {
     return (
@@ -120,6 +127,28 @@ export function PredictScreen({
     setManualMissing((prev) =>
       prev.filter((n) => n !== name),
     );
+  };
+
+  const handleFillTestRow = async () => {
+    if (!trainingResults) return;
+    setFillLoading(true);
+    setFillError(null);
+    const { data, error: fetchError } = await apiClient.GET("/api/training/{training_id}/test-row", {
+      params: { path: { training_id: trainingResults.training_id }, query: { index: testRowIndex } },
+    });
+    setFillLoading(false);
+    if (fetchError || !data) {
+      setFillError(fetchError ? describeApiError(fetchError) : "No test row came back.");
+      return;
+    }
+    const filled: Record<string, string> = {};
+    for (const [name, value] of Object.entries(data.values)) {
+      filled[name] = value == null ? "" : String(value);
+    }
+    setManualValues(filled);
+    setManualMissing([]);
+    setTestRowIndex(data.index + 1);
+    reset();
   };
 
   const handlePredictManual = () => {
@@ -317,7 +346,17 @@ export function PredictScreen({
             /* Manual mode */
             <div className="flex min-h-0 flex-1 flex-col gap-3">
               <div className="flex shrink-0 items-center justify-between gap-3">
-                <p className="m-0 text-xs text-muted">Provide one value for every column.</p>
+                <p className="m-0 text-xs text-muted">
+                  {fillError ?? "Provide one value for every column."}
+                </p>
+                <button
+                  type="button"
+                  onClick={handleFillTestRow}
+                  disabled={fillLoading || loading}
+                  className="btn-secondary shrink-0"
+                >
+                  {fillLoading ? "Loading…" : "Fill with a test row"}
+                </button>
               </div>
 
               {/* Feature grid -- this screen's one scroll region */}

@@ -44,3 +44,13 @@ class TrainResponse(BaseModel):
     data_id: str
     test_size: float
     results: list[TrainedModelResponse]
+
+
+class TestRowResponse(BaseModel):
+    """One untransformed row of a run's test split, keyed by original column."""
+
+    __test__ = False  # not a pytest class
+
+    index: int
+    n_test_rows: int
+    values: dict[str, Any]

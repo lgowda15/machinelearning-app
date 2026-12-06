@@ -144,6 +144,9 @@ class PreprocessingResult:
     y_test: np.ndarray | None
     feature_names: list[str]
     fitted: FittedPreprocessors
+    # The raw (pre-transform) test rows, kept so the UI can show a real example
+    # row; None when a caller builds a result without them.
+    X_test_raw: pd.DataFrame | None = None
 
 
 def _split_columns(df: pd.DataFrame) -> tuple[list[str], list[str]]:
@@ -303,6 +306,7 @@ def fit_transform_split(
         y_test=y_test,
         feature_names=fitted.feature_names,
         fitted=fitted,
+        X_test_raw=X_test_df,
     )
 
 
@@ -372,6 +376,7 @@ def split_with_fitted_pipeline(
         y_test=y_test,
         feature_names=fitted.feature_names,
         fitted=fitted,
+        X_test_raw=X_test_df,
     )
 
 

@@ -155,6 +155,7 @@ All endpoints exchange JSON except file uploads (multipart). Errors use a single
 | POST | `/api/models/compatible` | Given a dataset, return compatible/incompatible models |
 | POST | `/api/training/train` | Train selected models at a given split; returns metrics |
 | GET | `/api/training/{training_id}/results` | Retrieve training results |
+| GET | `/api/training/{training_id}/test-row` | One real, untransformed row from the run's test split (`?index=n`, wraps), keyed by original columns |
 | POST | `/api/results/comparison` | Side-by-side metrics for trained models |
 | POST | `/api/prediction/predict` | Run a trained model on newly uploaded data |
 

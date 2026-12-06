@@ -200,3 +200,46 @@ class TestGetResults:
         response = client.get("/api/training/does-not-exist/results")
         assert response.status_code == 404
         assert response.json()["code"] == "not_found"
+
+
+class TestTestRow:
+    def test_returns_an_untransformed_row_keyed_by_original_columns(self, client):
+        data_id = _load_sample(client, "iris")
+        training_id = _train(client, data_id, "logistic_regression").json()["training_id"]
+        columns = [c["name"] for c in client.get(f"/api/data/{data_id}").json()["columns"] if not c["is_target"]]
+
+        response = client.get(f"/api/training/{training_id}/test-row")
+
+        assert response.status_code == 200
+        body = response.json()
+        assert set(body["values"]) == set(columns)
+        assert body["index"] == 0
+        assert body["n_test_rows"] == 30  # 20% of 150
+        # Raw measurements, not scaled values.
+        assert all(v > 0 for v in body["values"].values())
+
+    def test_index_wraps_and_selects_different_rows(self, client):
+        data_id = _load_sample(client, "iris")
+        training_id = _train(client, data_id, "logistic_regression").json()["training_id"]
+        first = client.get(f"/api/training/{training_id}/test-row", params={"index": 0}).json()
+        second = client.get(f"/api/training/{training_id}/test-row", params={"index": 1}).json()
+        wrapped = client.get(f"/api/training/{training_id}/test-row", params={"index": 30}).json()
+        assert second["values"] != first["values"]
+        assert wrapped["values"] == first["values"]
+        assert wrapped["index"] == 0
+
+    def test_row_is_accepted_by_predict(self, client):
+        data_id = _load_sample(client, "iris")
+        training_id = _train(client, data_id, "logistic_regression").json()["training_id"]
+        values = client.get(f"/api/training/{training_id}/test-row").json()["values"]
+        csv = ",".join(values) + "\n" + ",".join(str(v) for v in values.values()) + "\n"
+        response = client.post(
+            "/api/prediction/predict",
+            data={"training_id": training_id, "model_key": "logistic_regression"},
+            files={"file": ("row.csv", csv, "text/csv")},
+        )
+        assert response.status_code == 200
+        assert response.json()["n_samples"] == 1
+
+    def test_unknown_training_id_is_404(self, client):
+        assert client.get("/api/training/nope/test-row").status_code == 404
