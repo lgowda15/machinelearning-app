@@ -1,10 +1,10 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss()],
   server: {
     proxy: {
@@ -12,7 +12,7 @@ export default defineConfig({
       // same-origin, without the backend needing CORS config. Production
       // gets the backend URL baked in at build time (ARCHITECTURE.md §11).
       "/api": {
-        target: "http://localhost:8050",
+        target: loadEnv(mode, ".", "API_").API_TARGET ?? "http://localhost:8050",
         changeOrigin: true,
       },
     },
@@ -32,4 +32,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));
