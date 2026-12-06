@@ -5,39 +5,53 @@ import { StepIndicator } from "./StepIndicator";
 import type { CycleState } from "../lib/report/types";
 import { STEPS, type View } from "../types/steps";
 
+/** The dataset's file name for the header: samples are stored as CSV files. */
+function fileLabel(source: string): string {
+  const name = source.replace(/^sample:/, "");
+  return /\.[A-Za-z0-9]+$/.test(name) ? name : `${name}.csv`;
+}
+
+export interface FrameAction {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+}
+
 interface StepShellProps {
   view: View;
   maxStepIndexReached: number;
   onNavigateToStep: (index: number) => void;
   canGoBack: boolean;
-  canGoForward: boolean;
   onBack: () => void;
-  onForward: () => void;
-  renderStart: () => ReactNode;
-  renderStep: (step: Exclude<View, "start">) => ReactNode;
+  // The action bar's buttons: secondary first, primary last.
+  secondary?: FrameAction | null;
+  primary: FrameAction;
+  // "Download report (PDF)" is shown on Results and Compare only.
+  showReport: boolean;
+  renderStep: (step: Exclude<View, "start" | "credits">) => ReactNode;
   reduceStep?: { reachable: boolean; onNavigate: () => void };
   cycle: CycleState;
 }
 
 /**
- * The screen frame (DESIGN.md SS6): a fixed `h-dvh` column -- header, step
- * bar, main, action bar. `main` never scrolls; each screen owns at most one
- * bounded scroll region of its own, so the page as a whole never scrolls.
+ * The screen frame (DESIGN.md SS6): a fixed 1920x1080 column -- header, step
+ * bar, main, action bar -- that fills the scaled stage. `main` never
+ * scrolls; each screen owns at most one bounded scroll region of its own.
  */
 export function StepShell({
   view,
   maxStepIndexReached,
   onNavigateToStep,
   canGoBack,
-  canGoForward,
   onBack,
-  onForward,
-  renderStart,
+  secondary,
+  primary,
+  showReport,
   renderStep,
   cycle,
   reduceStep,
 }: StepShellProps) {
-  const isStart = view === "start";
+  if (view === "start" || view === "credits") throw new Error(`StepShell cannot render the "${view}" view`);
   const stepIndex = STEPS.findIndex((s) => s.id === view);
 
   const backLabel =
@@ -46,66 +60,68 @@ export function StepShell({
       : view === "model-selection" && reduceStep
         ? "Reduce"
         : stepIndex > 0
-          ? STEPS[stepIndex - 1].label
+          ? STEPS[stepIndex - 1].name
           : null;
 
   return (
-    <div className="flex h-dvh flex-col gap-7 overflow-hidden bg-ground px-[72px] pt-12 pb-[52px] text-ink">
-      <header className="flex shrink-0 items-center justify-between">
-        <div className="flex items-center gap-6">
-          <Logo height={76} />
-          <span aria-hidden="true" className="h-12 w-px bg-rule" />
-          <span className="font-serif text-[32px] font-semibold">Ensemble</span>
-          {cycle.profile?.source && (
-            <span className="font-mono text-[24px] text-muted">· {cycle.profile.source.replace(/^sample:/, "")}</span>
-          )}
-        </div>
+    <div className="flex h-[1080px] w-[1920px] flex-col gap-7 overflow-hidden bg-ground px-[72px] pt-12 pb-[52px] text-ink">
+      <div className="flex shrink-0 flex-col gap-4">
+        <header className="flex items-end justify-between">
+          <div className="flex items-center gap-6">
+            <Logo height={76} />
+            <span aria-hidden="true" className="h-12 w-px bg-rule" />
+            <span className="font-serif text-[32px] font-semibold">
+              Ensemble
+              {cycle.profile?.source && (
+                <span className="ml-2 font-mono text-[24px] font-normal text-muted">
+                  · {fileLabel(cycle.profile.source)}
+                </span>
+              )}
+            </span>
+          </div>
 
-        {!isStart && (
-          <p className="flex items-baseline gap-3 text-[28px]">
+          <p className="flex items-baseline gap-[14px] text-[28px]">
             <span>Step</span>
             <span className="font-serif text-[72px] leading-none font-semibold text-accent">
               {view === "reduce" ? "2b" : stepIndex + 1}
             </span>
             <span>{view === "reduce" ? "· optional" : `of ${STEPS.length}`}</span>
           </p>
-        )}
-      </header>
+        </header>
 
-      {!isStart && (
         <StepIndicator
           currentStep={view}
           maxStepIndexReached={maxStepIndexReached}
           onNavigate={onNavigateToStep}
           reduce={reduceStep}
         />
-      )}
+      </div>
 
-      <main className="min-h-0 flex-1 overflow-hidden">
-        {isStart ? renderStart() : renderStep(view)}
-      </main>
+      <main className="min-h-0 flex-1 overflow-hidden">{renderStep(view)}</main>
 
-      {!isStart && (
-        <nav className="flex shrink-0 items-center justify-between border-t border-rule pt-6">
-          <button
-            type="button"
-            aria-label="Back"
-            onClick={onBack}
-            disabled={!canGoBack}
-            className="text-[28px] text-ink disabled:text-muted"
-          >
-            ← Back{backLabel ? ` to ${backLabel}` : ""}
-          </button>
+      <nav className="flex shrink-0 items-center justify-between border-t border-rule pt-[22px]">
+        <button
+          type="button"
+          aria-label="Back"
+          onClick={onBack}
+          disabled={!canGoBack}
+          className="text-[28px] text-ink disabled:text-muted"
+        >
+          ← Back{backLabel ? ` to ${backLabel}` : ""}
+        </button>
 
-          <div className="flex items-center gap-5">
-            <DownloadReportButton cycle={cycle} />
-            <button type="button" onClick={onForward} disabled={!canGoForward} className="btn-primary">
-              <span>Continue</span>
-              <span aria-hidden="true">→</span>
+        <div className="flex items-center gap-5">
+          {showReport && <DownloadReportButton cycle={cycle} />}
+          {secondary && (
+            <button type="button" onClick={secondary.onClick} disabled={secondary.disabled} className="btn-secondary">
+              {secondary.label}
             </button>
-          </div>
-        </nav>
-      )}
+          )}
+          <button type="button" onClick={primary.onClick} disabled={primary.disabled} className="btn-primary">
+            {primary.label}
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }

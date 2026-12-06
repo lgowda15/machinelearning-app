@@ -18,7 +18,7 @@ describe("StepIndicator", () => {
     const current = screen.getAllByRole("button", { current: "step" });
     expect(current).toHaveLength(1);
     // Training is the 4th step.
-    expect(current[0]).toHaveTextContent("4 · Training");
+    expect(current[0]).toHaveTextContent("4 · Train");
   });
 
   it("marks nothing current when no step is null (the Start screen)", () => {
@@ -39,7 +39,7 @@ describe("StepIndicator", () => {
     await user.click(screen.getByRole("button", { name: "1 · Upload" })); // completed (Upload)
     expect(onNavigate).toHaveBeenCalledWith(0);
 
-    await user.click(screen.getByRole("button", { name: "4 · Training" })); // completed (Training)
+    await user.click(screen.getByRole("button", { name: "4 · Train" })); // completed (Training)
     expect(onNavigate).toHaveBeenCalledWith(3);
 
     onNavigate.mockClear();

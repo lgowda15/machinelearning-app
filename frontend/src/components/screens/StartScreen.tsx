@@ -2,119 +2,54 @@ import { Logo } from "../Logo";
 
 interface StartScreenProps {
   onBegin: () => void;
+  onCredits: () => void;
 }
 
-export function StartScreen({ onBegin }: StartScreenProps) {
+const CONTENTS: [string, string, string][] = [
+  ["§1", "Upload", "Load a CSV or a sample dataset"],
+  ["§2", "Explore", "See every column's distribution"],
+  ["§2b", "Reduce", "Optional: PCA for wide datasets"],
+  ["§3", "Model", "Choose from 23 models"],
+  ["§4", "Train", "Train them on the same split"],
+  ["§5", "Results", "Metrics and charts per model"],
+  ["§6", "Predict", "Score new rows"],
+  ["§7", "Compare", "Put the models side by side"],
+];
+
+/** Title page (mockups/00-home.html): no step bar, no action bar. */
+export function StartScreen({ onBegin, onCredits }: StartScreenProps) {
   return (
-    <section className="grid h-screen w-full grid-cols-1 overflow-hidden lg:grid-cols-2">
-      {/* LEFT — Branding */}
-      <div className="relative flex flex-col justify-between overflow-hidden bg-ink px-10 py-10 text-ground sm:px-14 lg:px-16">
-        
-
-        <div className="relative z-10">
-          {/* PES branding */}
-          <div className="flex items-center gap-3">
-            <div>
-              <p className="text-sm font-semibold tracking-wide text-ground">
-                PES UNIVERSITY
-              </p>
-
-              <p className="font-mono text-[24px] uppercase tracking-[0.2em] text-ground">
-                Machine Learning
-              </p>
-            </div>
-          </div>
-
-          {/* Main heading */}
-          <div className="mt-[18vh] max-w-[650px]">
-            <p className="font-mono text-xs uppercase tracking-[0.22em] text-accent-soft">
-              Ensemble
-            </p>
-
-            <h1 className="mt-5 text-5xl font-semibold leading-[1.05] tracking-tight sm:text-6xl xl:text-7xl">
-              Turn your data
-              <br />
-              into <span className="text-accent-soft">insights.</span>
-            </h1>
-
-            <p className="mt-8 max-w-[560px] text-base leading-7 text-ground sm:text-lg">
-              Upload your dataset, explore its structure, train multiple
-              machine-learning models, and compare their results — all in one
-              place.
-            </p>
-          </div>
-        </div>
-
-        {/* Bottom label */}
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="h-px w-12 bg-accent-soft" />
-
-          <span className="font-mono text-[24px] uppercase tracking-[0.2em] text-ground">
-            Explore · Train · Compare
-          </span>
+    <section className="grid h-[1080px] w-[1920px] grid-cols-[minmax(0,1fr)_760px] gap-24 bg-ground px-24 pt-24 pb-20 text-ink">
+      <div className="flex flex-col gap-7">
+        <Logo height={150} />
+        <div className="font-mono text-[24px] text-muted">Machine Learning (UM25MB653CA2) · Group 16</div>
+        <h1 className="mt-6 mb-0 font-serif text-[168px] leading-none font-semibold">Ensemble</h1>
+        <p className="m-0 font-serif text-[48px] leading-[1.2]">Twelve student-built models, one workflow.</p>
+        <p className="m-0 max-w-[820px] text-[30px] leading-[1.45] text-muted">
+          Upload a dataset, explore it, train any compatible model, and compare the results side by side.
+        </p>
+        <div className="mt-auto flex items-center gap-10">
+          <button type="button" onClick={onBegin} className="btn-primary">
+            Start →
+          </button>
+          <button type="button" onClick={onCredits} className="text-[28px] text-ink">
+            Credits
+          </button>
         </div>
       </div>
 
-      {/* RIGHT — Welcome */}
-      <div className="flex items-center overflow-y-auto bg-surface px-10 py-12 sm:px-14 lg:px-16 xl:px-24">
-        <div className="w-full max-w-[560px]">
-          {/* PES logo, as supplied */}
-          <Logo height={150} />
-
-          {/* Welcome text */}
-          <div className="mt-14">
-            <p className="font-mono text-[24px] uppercase tracking-[0.2em] text-muted">
-              Welcome
-            </p>
-
-            <h2 className="mt-3 text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
-              Build your ML workflow.
-            </h2>
-
-            <p className="mt-6 max-w-[520px] text-base leading-7 text-muted">
-              Start by uploading a dataset or choosing one of the available
-              sample datasets. The platform will guide you through
-              exploration, model selection, training, results, prediction,
-              and comparison.
-            </p>
-          </div>
-
-          {/* Workflow */}
-          <div className="mt-10 grid grid-cols-3 gap-3">
-            {[
-              ["01", "Upload"],
-              ["02", "Train"],
-              ["03", "Compare"],
-            ].map(([number, label]) => (
-              <div
-                key={number}
-                className="rounded-panel border border-rule bg-ground px-4 py-4"
-              >
-                <p className="font-mono text-[24px] text-signal">
-                  {number}
-                </p>
-
-                <p className="mt-2 text-sm font-medium text-ink">
-                  {label}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          {/* Begin */}
-          <button
-            type="button"
-            onClick={onBegin}
-            className="mt-8 flex w-full items-center justify-center gap-3 btn-primary"
+      <div className="flex flex-col justify-center border-l border-rule pl-14">
+        <div className="mb-3 font-serif text-[36px] font-semibold">Contents</div>
+        {CONTENTS.map(([n, name, line]) => (
+          <div
+            key={n}
+            className="grid grid-cols-[80px_180px_minmax(0,1fr)] items-baseline gap-3 border-t border-rule py-3 text-[26px]"
           >
-            <span>Begin</span>
-            <span aria-hidden="true">→</span>
-          </button>
-
-          <p className="mt-5 text-center font-mono text-[24px] uppercase tracking-[0.15em] text-muted">
-            No model preference · Data-driven selection
-          </p>
-        </div>
+            <span className="font-mono text-[24px] text-accent">{n}</span>
+            <span className="font-semibold">{name}</span>
+            <span className="text-muted">{line}</span>
+          </div>
+        ))}
       </div>
     </section>
   );
