@@ -12,8 +12,9 @@
     "gen:types": "openapi-typescript http://localhost:8050/openapi.json -o src/types/api.ts"
   },
   "dependencies": {
-    "@fontsource/inter": "^5.3.0",
-    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/ibm-plex-sans": "^5.3.0",
+    "@fontsource/newsreader": "^5.3.0",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",
     "openapi-fetch": "^0.17.0",
