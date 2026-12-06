@@ -104,7 +104,7 @@ export function UploadScreen({
                 <StatChip label="Rows" value={profile.n_rows.toLocaleString()} />
                 <StatChip label="Columns" value={profile.n_columns.toString()} />
                 <StatChip label="Type" value={profile.data_type} />
-                <span className="ml-auto rounded-full bg-surface px-3 py-1.5 font-mono text-[10px] uppercase tracking-wide text-signal">
+                <span className="ml-auto rounded-none bg-surface px-3 py-1.5 font-mono text-xs uppercase tracking-wide text-signal">
                   ✓ Ready
                 </span>
               </div>
@@ -206,7 +206,7 @@ export function UploadScreen({
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-ink">{sample.name}</span>
-                      <span className="font-mono text-[10px] uppercase tracking-wide text-muted">
+                      <span className="font-mono text-xs uppercase tracking-wide text-muted">
                         {sample.data_type}
                       </span>
                     </div>
@@ -233,7 +233,7 @@ export function UploadScreen({
 
 function StatChip({ label, value }: { label: string; value: string }) {
   return (
-    <span className="rounded-full bg-surface px-3 py-1.5 font-mono text-[10px] uppercase tracking-wide text-ink">
+    <span className="rounded-none bg-surface px-3 py-1.5 font-mono text-xs uppercase tracking-wide text-ink">
       <span className="text-muted">{label}</span> {value}
     </span>
   );

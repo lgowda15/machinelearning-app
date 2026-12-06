@@ -57,7 +57,7 @@ export function StepShell({
           <span aria-hidden="true" className="h-12 w-px bg-rule" />
           <span className="font-serif text-[32px] font-semibold">Ensemble</span>
           {cycle.profile?.source && (
-            <span className="font-mono text-[24px] text-muted">· {cycle.profile.source}</span>
+            <span className="font-mono text-[24px] text-muted">· {cycle.profile.source.replace(/^sample:/, "")}</span>
           )}
         </div>
 

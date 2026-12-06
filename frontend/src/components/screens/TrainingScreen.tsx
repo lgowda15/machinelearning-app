@@ -40,7 +40,7 @@ export function TrainingScreen({
     return (
       <ScreenPanel>
         <div className="flex flex-col items-center justify-center py-12 text-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-ground text-muted">
+          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-none bg-ground text-muted">
             —
           </div>
 
@@ -101,11 +101,11 @@ export function TrainingScreen({
             </div>
 
             <div className="mt-3 flex flex-wrap gap-2">
-              <span className="rounded-full bg-surface px-3 py-1.5 font-mono text-xs text-ink">
+              <span className="rounded-none bg-surface px-3 py-1.5 font-mono text-xs text-ink">
                 {(1 - testSize) * 100}% training
               </span>
 
-              <span className="rounded-full bg-surface px-3 py-1.5 font-mono text-xs text-muted">
+              <span className="rounded-none bg-surface px-3 py-1.5 font-mono text-xs text-muted">
                 {testSize * 100}% testing
               </span>
             </div>
@@ -140,7 +140,7 @@ export function TrainingScreen({
                 </p>
               </div>
 
-              <span className="rounded-full bg-ground px-3 py-1.5 font-mono text-xs text-muted">
+              <span className="rounded-none bg-ground px-3 py-1.5 font-mono text-xs text-muted">
                 {selectedModels.length}
               </span>
             </div>
@@ -188,22 +188,7 @@ export function TrainingScreen({
                   <button
                     type="button"
                     onClick={handleTrain}
-                    className="
-                      cursor-pointer
-                      rounded-panel
-                      border
-                      border-ink
-                      bg-ink
-                      px-5
-                      py-2.5
-                      text-sm
-                      font-medium
-                      text-ground
-                      transition-all
-                      duration-150
-                      hover:opacity-90
-                      active:scale-[0.98]
-                    "
+                    className="btn-primary"
                   >
                     Train selected models
                   </button>
@@ -224,7 +209,7 @@ export function TrainingScreen({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-signal" />
+                  <span className="h-2 w-2 animate-pulse rounded-none bg-signal" />
 
                   <span className="font-mono text-xs text-signal">
                     TRAINING
@@ -245,7 +230,7 @@ export function TrainingScreen({
                   </p>
                 </div>
 
-                <span className="shrink-0 rounded-full bg-ground px-3 py-1.5 font-mono text-xs text-signal">
+                <span className="shrink-0 rounded-none bg-ground px-3 py-1.5 font-mono text-xs text-signal">
                   ✓ COMPLETE
                 </span>
               </div>
@@ -327,7 +312,7 @@ function ModelTrainingCard({
               className={`
                 mt-1
                 font-mono
-                text-[10px]
+                text-xs
                 uppercase
                 tracking-wide
                 ${
@@ -347,7 +332,7 @@ function ModelTrainingCard({
           className={`
             shrink-0
             font-mono
-            text-[10px]
+            text-xs
             uppercase
             tracking-wide
             ${

@@ -63,7 +63,7 @@ export function PredictScreen({
     return (
       <ScreenPanel>
         <div className="flex flex-col items-center justify-center py-12 text-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-ground text-muted">
+          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-none bg-ground text-muted">
             —
           </div>
 
@@ -177,7 +177,7 @@ export function PredictScreen({
             <div className="mb-2 flex items-baseline justify-between gap-3">
               <h2 className="text-sm font-semibold text-ink">Model</h2>
               {selectedModel && (
-                <span className="font-mono text-[10px] uppercase tracking-wide text-muted">
+                <span className="font-mono text-xs uppercase tracking-wide text-muted">
                   {selectedModel.model_type} · {selectedModel.n_features} features
                 </span>
               )}
@@ -312,21 +312,7 @@ export function PredictScreen({
                   type="button"
                   onClick={handlePredictCsv}
                   disabled={!canPredictCsv}
-                  className={`
-                    rounded-panel
-                    border
-                    px-5
-                    py-2.5
-                    text-sm
-                    font-medium
-                    transition-all
-                    duration-150
-                    ${
-                      canPredictCsv
-                        ? "cursor-pointer border-ink bg-ink text-ground hover:opacity-90 active:scale-[0.98]"
-                        : "cursor-not-allowed border-rule bg-ground text-muted opacity-60"
-                    }
-                  `}
+                  className="btn-primary"
                 >
                   {loading ? "Predicting…" : "Predict"}
                 </button>
@@ -337,7 +323,7 @@ export function PredictScreen({
             <div className="flex min-h-0 flex-1 flex-col gap-3">
               <div className="flex shrink-0 items-center justify-between gap-3">
                 <p className="text-xs text-muted">Provide one value for every feature.</p>
-                <span className="shrink-0 rounded-full bg-ground px-2.5 py-1 font-mono text-[10px] uppercase tracking-wide text-muted">
+                <span className="shrink-0 rounded-none bg-ground px-2.5 py-1 font-mono text-xs uppercase tracking-wide text-muted">
                   {featureColumns.length} features
                 </span>
               </div>
@@ -370,14 +356,14 @@ export function PredictScreen({
                           htmlFor={`manual-${column.name}`}
                           className="min-w-0 text-xs font-medium text-ink"
                         >
-                          <span className="mr-1 font-mono text-[10px] text-muted">
+                          <span className="mr-1 font-mono text-xs text-muted">
                             {String(index + 1).padStart(2, "0")}
                           </span>
 
                           {column.name}
                         </label>
 
-                        <span className="shrink-0 font-mono text-[10px] lowercase text-muted">
+                        <span className="shrink-0 font-mono text-xs lowercase text-muted">
                           {column.dtype}
                         </span>
                       </div>
@@ -460,21 +446,7 @@ export function PredictScreen({
                   type="button"
                   onClick={handlePredictManual}
                   disabled={loading}
-                  className={`
-                    rounded-panel
-                    border
-                    px-5
-                    py-2.5
-                    text-sm
-                    font-medium
-                    transition-all
-                    duration-150
-                    ${
-                      !loading
-                        ? "cursor-pointer border-ink bg-ink text-ground hover:opacity-90 active:scale-[0.98]"
-                        : "cursor-not-allowed border-rule bg-ground text-muted opacity-60"
-                    }
-                  `}
+                  className="btn-primary"
                 >
                   {loading ? "Predicting…" : "Predict"}
                 </button>
@@ -542,7 +514,7 @@ function PredictionTable({
           </h2>
         </div>
 
-        <span className="rounded-full bg-ground px-3 py-1.5 font-mono text-xs text-ink">
+        <span className="rounded-none bg-ground px-3 py-1.5 font-mono text-xs text-ink">
           {result.n_samples}{" "}
           {result.n_samples === 1
             ? "prediction"

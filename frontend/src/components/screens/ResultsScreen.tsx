@@ -38,7 +38,7 @@ export function ResultsScreen({ results }: ResultsScreenProps) {
     return (
       <ScreenPanel>
         <div className="flex flex-col items-center justify-center py-12 text-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-ground text-muted">
+          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-none bg-ground text-muted">
             —
           </div>
 
@@ -202,12 +202,12 @@ function ResultPanel({
           <span
             className={`
               shrink-0
-              rounded-full
+              rounded-none
               bg-ground
               px-2.5
               py-1
               font-mono
-              text-[10px]
+              text-xs
               font-medium
               uppercase
               tracking-wide
@@ -226,7 +226,7 @@ function ResultPanel({
             Performance
           </h3>
 
-          <span className="font-mono text-[10px] text-muted">
+          <span className="font-mono text-xs text-muted">
             EVALUATION
           </span>
         </div>

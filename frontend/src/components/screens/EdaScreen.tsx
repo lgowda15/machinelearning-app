@@ -61,7 +61,6 @@ export function EdaScreen({ profile }: EdaScreenProps) {
     <ScreenPanel>
       {/* Top strip */}
       <div className="mb-3 flex shrink-0 flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-rule pb-3">
-        <h1 className="text-base font-semibold text-ink">EDA</h1>
         <TopStat label="Rows" value={profile.n_rows.toLocaleString()} />
         <TopStat label="Columns" value={profile.n_columns.toString()} />
         <TopStat label="Target" value={profile.target_column ?? "none"} />
@@ -111,14 +110,14 @@ export function EdaScreen({ profile }: EdaScreenProps) {
                   <span className="truncate text-xs font-medium text-ink">{column.name}</span>
                   {column.is_target && (
                     <span
-                      className="shrink-0 font-mono text-[9px] uppercase tracking-wide"
+                      className="shrink-0 font-mono text-xs uppercase tracking-wide"
                       style={{ color: targetAccentVar }}
                     >
                       target
                     </span>
                   )}
                 </div>
-                <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wide text-muted">
+                <div className="mt-0.5 flex items-center gap-1.5 font-mono text-xs uppercase tracking-wide text-muted">
                   <span>{column.dtype}</span>
                   {column.missing_count > 0 && <span>· {(column.missing_pct * 100).toFixed(0)}% missing</span>}
                 </div>
@@ -193,7 +192,7 @@ function ColumnDetail({
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-panel border border-rule bg-ground px-2.5 py-1.5">
-      <p className="font-mono text-[10px] uppercase tracking-wide text-muted">{label}</p>
+      <p className="font-mono text-xs uppercase tracking-wide text-muted">{label}</p>
       <p className="truncate font-mono text-sm text-ink">{value}</p>
     </div>
   );

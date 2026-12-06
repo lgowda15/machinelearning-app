@@ -45,7 +45,7 @@ export function CompareScreen({
     return (
       <ScreenPanel>
         <div className="flex flex-col items-center justify-center py-12 text-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-ground text-muted">
+          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-none bg-ground text-muted">
             —
           </div>
 
@@ -194,7 +194,7 @@ export function CompareScreen({
                   </p>
 
                   <p
-                    className={`mt-1 font-mono text-[10px] uppercase tracking-wide ${
+                    className={`mt-1 font-mono text-xs uppercase tracking-wide ${
                       isSelected
                         ? typeTextClass(model.model_type)
                         : "text-muted"
@@ -218,21 +218,7 @@ export function CompareScreen({
             type="button"
             onClick={handleCompare}
             disabled={!canCompare}
-            className={`
-              rounded-panel
-              border
-              px-5
-              py-2
-              text-sm
-              font-medium
-              transition-all
-              duration-150
-              ${
-                canCompare
-                  ? "cursor-pointer border-ink bg-ink text-ground hover:opacity-90 active:scale-[0.98]"
-                  : "cursor-not-allowed border-rule bg-surface text-muted opacity-60"
-              }
-            `}
+            className="btn-primary"
           >
             {loading ? "Comparing…" : "Compare selected models"}
           </button>
@@ -369,7 +355,7 @@ function ComparisonResult({
                   </h3>
 
                   <p
-                    className={`mt-1 font-mono text-[10px] uppercase tracking-wide ${typeTextClass(
+                    className={`mt-1 font-mono text-xs uppercase tracking-wide ${typeTextClass(
                       model.model_type,
                     )}`}
                   >

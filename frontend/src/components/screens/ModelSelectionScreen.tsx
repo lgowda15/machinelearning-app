@@ -120,7 +120,7 @@ export function ModelSelectionScreen({
                     <span
                       key={model.key}
                       title={model.reason}
-                      className="rounded-full border border-rule bg-surface px-3 py-1.5 text-xs text-muted"
+                      className="rounded-none border border-rule bg-surface px-3 py-1.5 text-xs text-muted"
                     >
                       <span className="font-medium text-ink">{model.model_name}</span>
                       {" — "}
@@ -191,7 +191,7 @@ function ModelDetail({
 
       {hyperparamEntries.length > 0 ? (
         <div className="mt-5 border-t border-rule pt-4">
-          <p className="mb-2 text-[10px] font-medium uppercase tracking-wider text-muted">
+          <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted">
             Default parameters
           </p>
 

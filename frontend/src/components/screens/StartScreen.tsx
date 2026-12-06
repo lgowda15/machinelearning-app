@@ -9,10 +9,7 @@ export function StartScreen({ onBegin }: StartScreenProps) {
     <section className="grid h-screen w-full grid-cols-1 overflow-hidden lg:grid-cols-2">
       {/* LEFT — Branding */}
       <div className="relative flex flex-col justify-between overflow-hidden bg-ink px-10 py-10 text-ground sm:px-14 lg:px-16">
-        {/* Decorative circles */}
-        <div className="pointer-events-none absolute -right-32 -top-32 h-80 w-80  border border-ground/20" />
-        <div className="pointer-events-none absolute -bottom-40 -left-32 h-96 w-96  border border-ground/20" />
-        <div className="pointer-events-none absolute right-20 top-32 h-24 w-24  bg-accent/20" />
+        
 
         <div className="relative z-10">
           {/* PES branding */}
