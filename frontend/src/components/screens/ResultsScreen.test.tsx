@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { ResultsScreen } from "./ResultsScreen";
 import type { components } from "../../types/api";
 
@@ -86,45 +87,67 @@ function trainResponse(results: TrainedModelResponse[]): TrainResponse {
 describe("ResultsScreen", () => {
   it("shows a notice with no trained results", () => {
     render(<ResultsScreen results={null} />);
-    expect(screen.getByText(/Train at least one model to see its metrics and visualisations/)).toBeInTheDocument();
+    expect(screen.getByText(/Train at least one model to see its metrics and charts here/)).toBeInTheDocument();
   });
 
   it("renders the confusion matrix for a classifier, without duplicating it as raw JSON", () => {
     render(<ResultsScreen results={trainResponse([classifierResult])} />);
-    expect(screen.getByText("Actual \\ Predicted")).toBeInTheDocument();
+    expect(screen.getByText("Predicted 0")).toBeInTheDocument();
+    expect(screen.getByText("Actual 1")).toBeInTheDocument();
+    expect(screen.getByText(/No test rows misclassified/)).toBeInTheDocument();
     expect(screen.getByText("4 of 4 test samples correctly classified.")).toBeInTheDocument();
     expect(screen.queryByText("confusion_matrix")).not.toBeInTheDocument();
-    expect(screen.getByText("Feature importance")).toBeInTheDocument();
+    expect(screen.getByText(/feature_0 carries the most weight/)).toBeInTheDocument();
   });
 
   it("renders the cluster scatter caption for a clusterer, keeping noise labelled", () => {
     render(<ResultsScreen results={trainResponse([clustererResult])} />);
-    expect(screen.getByText("1 cluster · 1 noise point")).toBeInTheDocument();
+    expect(screen.getByText(/1 cluster · 1 noise point/)).toBeInTheDocument();
   });
 
   it("renders the predicted-vs-actual caption for a regressor", () => {
     render(<ResultsScreen results={trainResponse([regressorResult])} />);
-    expect(
-      screen.getByText("3 test samples · dashed line marks a perfect prediction (predicted = actual)."),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Predicted against actual on 3 test rows/)).toBeInTheDocument();
+    expect(screen.getByText("The dashed line marks a perfect prediction.")).toBeInTheDocument();
   });
 
   it("renders the variance-plot caption for a dimensionality reducer, and its model-owned visualization_data", () => {
     render(<ResultsScreen results={trainResponse([reducerResult])} />);
     expect(screen.getByText("0.9000 cumulative variance explained")).toBeInTheDocument();
-    expect(screen.getByText("Model-specific output")).toBeInTheDocument();
+    expect(screen.getByText(/Model-specific output/)).toBeInTheDocument();
     expect(screen.getByText("[2 values]")).toBeInTheDocument();
   });
 
-  it("renders all four model types together without crashing", () => {
+  it("shows one model per tab, in training order, and switches between them", async () => {
+    const user = userEvent.setup();
     render(
       <ResultsScreen
         results={trainResponse([classifierResult, clustererResult, regressorResult, reducerResult])}
       />,
     );
-    expect(screen.getByText("Logistic Regression")).toBeInTheDocument();
-    expect(screen.getByText("K-Means")).toBeInTheDocument();
-    expect(screen.getByText("Linear Regression")).toBeInTheDocument();
-    expect(screen.getByText("PCA")).toBeInTheDocument();
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent)).toEqual(["Logistic Regression", "K-Means", "Linear Regression", "PCA"]);
+    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+
+    // Only the selected model's metrics are on screen.
+    expect(screen.getByText("Accuracy")).toBeInTheDocument();
+    expect(screen.queryByText("Silhouette")).not.toBeInTheDocument();
+
+    await user.click(tabs[1]);
+    expect(screen.getByText("Silhouette")).toBeInTheDocument();
+    expect(screen.queryByText("Accuracy")).not.toBeInTheDocument();
+  });
+
+  it("offers a switcher, not stacked figures, when a model has a figure of its own", async () => {
+    const user = userEvent.setup();
+    const withShap: TrainedModelResponse = {
+      ...classifierResult,
+      visualization_data: { shap_values: [[[0.1, 0.2], [0.3, 0.4]]] },
+    };
+    render(<ResultsScreen results={trainResponse([withShap])} />);
+    expect(screen.getAllByText(/^Fig\. 4/)).toHaveLength(1);
+    await user.click(screen.getByRole("tab", { name: "SHAP values" }));
+    expect(screen.getByText(/Mean absolute SHAP value per feature/)).toBeInTheDocument();
+    expect(screen.getAllByText(/^Fig\. 4/)).toHaveLength(1);
   });
 });

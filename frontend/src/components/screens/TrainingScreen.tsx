@@ -72,10 +72,7 @@ export function TrainingScreen({
 
   return (
     <ScreenPanel>
-      <ScreenHeader
-        title="Training"
-        description="Review your training configuration and start training the selected models."
-      />
+      <ScreenHeader title="Training" />
 
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-6">
         {/* Left: split configuration */}

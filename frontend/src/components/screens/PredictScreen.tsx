@@ -164,10 +164,7 @@ export function PredictScreen({
 
   return (
     <ScreenPanel>
-      <ScreenHeader
-        title="Predict on new data"
-        description="Run a trained model on new data. Upload a CSV with the same feature columns as your training data, or enter one row manually."
-      />
+      <ScreenHeader title="Predict on new data" />
 
       <div className="grid min-h-0 flex-1 grid-cols-2 gap-6">
         {/* Left: model picker + input form */}

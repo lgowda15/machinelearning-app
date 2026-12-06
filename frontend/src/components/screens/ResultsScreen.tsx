@@ -1,471 +1,330 @@
-import { Fragment } from "react";
-import { ClusterScatterChart } from "../charts/ClusterScatterChart";
+import { Fragment, useState, type ReactNode } from "react";
+import { ClusterScatterChart, clusterCaption } from "../charts/ClusterScatterChart";
 import { ConfusionMatrixChart } from "../charts/ConfusionMatrixChart";
 import { DendrogramChart } from "../charts/DendrogramChart";
 import { FeatureImportanceChart } from "../charts/FeatureImportanceChart";
+import { Figure } from "../charts/Figure";
 import { PredictedVsActualChart } from "../charts/PredictedVsActualChart";
 import { ShapValuesChart } from "../charts/ShapValuesChart";
 import { TreeStructureChart } from "../charts/TreeStructureChart";
-import { VariancePlotChart } from "../charts/VariancePlotChart";
-import { MetricsList } from "../MetricsList";
-import { ScreenHeader } from "../ScreenHeader";
-import { ScreenPanel } from "../ScreenPanel";
-import { typeBorderClass, typeTextClass } from "../../lib/modelType";
+import { VariancePlotChart, varianceCaption } from "../charts/VariancePlotChart";
+import { MarginFacts, MarginLabel, MarginNote, ScreenPanel } from "../ScreenPanel";
+import { testRowCount } from "../../lib/testRows";
 import type { components } from "../../types/api";
-import type {
-  LinkageMatrix,
-  ShapValues,
-  TreeStructurePayload,
-} from "../../types/visualizationData";
+import type { LinkageMatrix, ShapValues, TreeStructurePayload } from "../../types/visualizationData";
 
 type TrainedModelResponse = components["schemas"]["TrainedModelResponse"];
 type TrainResponse = components["schemas"]["TrainResponse"];
 
 interface ResultsScreenProps {
   results: TrainResponse | null;
+  // Set when PCA was applied to this dataset: share of variance the kept
+  // components hold (0-1).
+  pcaVarianceKept?: number | null;
 }
 
 /**
- * Screen 5:
- * - Overview of the completed training run
- * - One visual result card per trained model
- * - Key metrics shown prominently
- * - Type-specific visualisation
- * - Feature importance / model-specific visualisations where available
+ * Step 5 (mockups/05-results.html): model tabs (one model at a time, the
+ * selected tab is the screen's title), four large metrics, then Fig. 3 (the
+ * type's own chart) beside Fig. 4 (feature importance or a model-specific
+ * figure), with margin notes. Tabs follow the user's selection order.
  */
-export function ResultsScreen({ results }: ResultsScreenProps) {
+export function ResultsScreen({ results, pcaVarianceKept }: ResultsScreenProps) {
+  const [selected, setSelected] = useState(0);
+
   if (!results || results.results.length === 0) {
     return (
       <ScreenPanel>
-        <div className="flex flex-col items-center justify-center py-12 text-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-none bg-ground text-muted">
-            —
-          </div>
-
-          <h1 className="text-base font-semibold text-ink">
-            No results yet
-          </h1>
-
-          <p className="mt-2 max-w-md text-sm text-muted">
-            Train at least one model to see its metrics and visualisations
-            here.
-          </p>
-        </div>
+        <h1 className="m-0 font-serif text-[56px] leading-[1.1] font-semibold">No results yet</h1>
+        <p className="m-0 max-w-[900px] text-[28px] text-muted">
+          Train at least one model to see its metrics and charts here.
+        </p>
       </ScreenPanel>
     );
   }
 
-  const totalTrainingTime = results.results.reduce(
-    (total, result) => total + (result.training_time_seconds ?? 0),
-    0,
-  );
+  const index = Math.min(selected, results.results.length - 1);
+  const result = results.results[index];
+  const nTest = testRowCount(result);
+  const testPct = Math.round(results.test_size * 100);
 
   return (
-    <ScreenPanel>
-      <ScreenHeader
-        title="Results"
-        description="Review the performance and visual output of each trained model."
-      />
-
-      {results.results[0].note && (
-        <p className="mb-3 shrink-0 rounded-panel border border-rule bg-ground px-4 py-2 text-sm text-ink">
-          {results.results[0].note}
-        </p>
-      )}
-
-      {/* Overview cards */}
-      <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <OverviewCard
-          label="Models trained"
-          value={String(results.results.length)}
-          detail="Models completed successfully"
-        />
-
-        <OverviewCard
-          label="Test split"
-          value={`${Math.round(results.test_size * 100)}%`}
-          detail="Data used for evaluation"
-        />
-
-        <OverviewCard
-          label="Training time"
-          value={`${totalTrainingTime.toFixed(2)}s`}
-          detail="Total model training time"
-        />
-      </div>
-
-      {/* Model results */}
-      <div className="space-y-6">
-        {results.results.map((result, index) => (
-          <ResultPanel
-            key={result.model_key}
-            result={result}
-            index={index}
-          />
+    <ScreenPanel
+      margin={
+        <>
+          <div>
+            <MarginLabel>This run</MarginLabel>
+            <MarginFacts
+              rows={[
+                ["Model type", result.model_type],
+                ["Test split", nTest != null ? `${testPct}% · ${nTest} rows` : `${testPct}%`],
+              ]}
+            />
+          </div>
+          {result.note && (
+            <div>
+              <i>{result.note}</i>
+              {pcaVarianceKept != null ? ` (PCA, ${(pcaVarianceKept * 100).toFixed(1)}% of variance).` : "."}
+            </div>
+          )}
+          {result.model_type === "classifier" && (
+            <div>
+              <MarginNote>Precision, recall and F1 are weighted by class.</MarginNote>
+            </div>
+          )}
+        </>
+      }
+    >
+      <div role="tablist" aria-label="Trained models" className="flex shrink-0 items-end gap-10 border-b border-rule">
+        {results.results.map((r, i) => (
+          <button
+            key={r.model_key}
+            type="button"
+            role="tab"
+            aria-selected={i === index}
+            onClick={() => setSelected(i)}
+            className={`border-b-4 px-1 py-2.5 ${
+              i === index
+                ? "border-b-ink font-serif text-[40px] leading-[1.15] font-semibold text-ink"
+                : "border-b-transparent text-[30px] font-normal text-muted"
+            }`}
+          >
+            {r.model_name}
+          </button>
         ))}
       </div>
+
+      <MetricTiles result={result} />
+
+      <Figures key={result.model_key} result={result} />
     </ScreenPanel>
   );
 }
 
 /* -------------------------------------------------------------------------- */
-/* Overview card                                                              */
+/* Metrics                                                                    */
 /* -------------------------------------------------------------------------- */
 
-function OverviewCard({
-  label,
-  value,
-  detail,
-}: {
-  label: string;
-  value: string;
-  detail: string;
-}) {
-  return (
-    <div className="rounded-panel border border-rule bg-ground px-4 py-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted">
-        {label}
-      </p>
-
-      <p className="mt-2 font-mono text-2xl font-medium text-ink">
-        {value}
-      </p>
-
-      <p className="mt-1 text-xs text-muted">
-        {detail}
-      </p>
-    </div>
-  );
+function formatTile(value: unknown): string {
+  if (typeof value !== "number") return "—";
+  if (Number.isInteger(value)) return String(value);
+  return Math.abs(value) >= 1000 ? String(Math.round(value)) : value.toFixed(3);
 }
 
-/* -------------------------------------------------------------------------- */
-/* Individual result                                                          */
-/* -------------------------------------------------------------------------- */
-
-function ResultPanel({
-  result,
-  index,
-}: {
-  result: TrainedModelResponse;
-  index: number;
-}) {
-  const typeText = typeTextClass(result.model_type);
-  const typeBorder = typeBorderClass(result.model_type);
-
-  return (
-    <section
-      className={`
-        overflow-hidden
-        rounded-panel
-        border
-        border-rule
-        bg-surface
-        
-      `}
-    >
-      {/* Model header */}
-      <div className="border-b border-rule px-5 py-4">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex min-w-0 items-start gap-3">
-            <div
-              className={`
-                flex
-                h-8
-                w-8
-                shrink-0
-                items-center
-                justify-center
-                rounded-panel
-                border
-                ${typeBorder}
-                font-mono
-                text-xs
-                ${typeText}
-              `}
-            >
-              {index + 1}
-            </div>
-
-            <div className="min-w-0">
-              <h2 className="text-base font-semibold text-ink">
-                {result.model_name}
-              </h2>
-
-              <p className="mt-1 font-mono text-xs text-muted">
-                {result.n_features} features
-                {result.training_time_seconds != null &&
-                  ` · ${result.training_time_seconds.toFixed(3)}s training time`}
-              </p>
-            </div>
-          </div>
-
-          <span
-            className={`
-              shrink-0
-              rounded-none
-              bg-ground
-              px-2.5
-              py-1
-              font-mono
-              text-xs
-              font-medium
-              uppercase
-              tracking-wide
-              ${typeText}
-            `}
-          >
-            {result.model_type}
-          </span>
-        </div>
-      </div>
-
-      {/* Metrics */}
-      <div className="border-b border-rule px-5 py-5">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-xs font-medium uppercase tracking-wide text-muted">
-            Performance
-          </h3>
-
-          <span className="font-mono text-xs text-muted">
-            EVALUATION
-          </span>
-        </div>
-
-        <MetricsList
-          metrics={result.metrics}
-          omit={metricsOmitFor(result.model_type)}
-        />
-      </div>
-
-      {/* Main visualisation */}
-      <div className="border-b border-rule px-5 py-5">
-        <div className="mb-3">
-          <h3 className="text-xs font-medium uppercase tracking-wide text-muted">
-            Visualisation
-          </h3>
-        </div>
-
-        <div className="overflow-hidden rounded-panel border border-rule bg-ground p-3">
-          <TypeChart result={result} />
-        </div>
-      </div>
-
-      {/* Feature importance */}
-      {result.feature_importance && (
-        <div className="border-b border-rule px-5 py-5">
-          <div className="mb-3">
-            <h3 className="text-xs font-medium uppercase tracking-wide text-muted">
-              Feature importance
-            </h3>
-
-            <p className="mt-1 text-xs text-muted">
-              Relative contribution of each feature to the model.
-            </p>
-          </div>
-
-          <div className="overflow-hidden rounded-panel border border-rule bg-ground p-3">
-            <FeatureImportanceChart
-              featureImportance={result.feature_importance}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Model-specific visualisation */}
-      {result.visualization_data && (
-        <div className="px-5 py-5">
-          <div className="mb-3">
-            <h3 className="text-xs font-medium uppercase tracking-wide text-muted">
-              Model-specific output
-            </h3>
-          </div>
-
-          <div className="overflow-hidden rounded-panel border border-rule bg-ground p-3">
-            <ModelSpecificVisual
-              result={result}
-              data={result.visualization_data}
-            />
-          </div>
-        </div>
-      )}
-    </section>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/* Model-specific visualisation                                               */
-/* -------------------------------------------------------------------------- */
-
-/**
- * Dispatches visualization_data to the chart built for its specific shape.
- */
-function ModelSpecificVisual({
-  result,
-  data,
-}: {
-  result: TrainedModelResponse;
-  data: Record<string, unknown>;
-}) {
-  if ("tree_structure" in data) {
-    return (
-      <TreeStructureChart
-        data={data.tree_structure as TreeStructurePayload}
-      />
-    );
-  }
-
-  if ("shap_values" in data) {
-    const metrics = result.metrics as Record<string, unknown>;
-
-    const featureNames = Array.from(
-      { length: result.n_features },
-      (_, i) => `feature_${i}`,
-    );
-
-    const classLabels =
-      (metrics.labels as string[] | undefined) ?? [];
-
-    return (
-      <ShapValuesChart
-        shapValues={data.shap_values as ShapValues}
-        featureNames={featureNames}
-        classLabels={classLabels}
-      />
-    );
-  }
-
-  if ("linkage_matrix" in data) {
-    return (
-      <DendrogramChart
-        linkageMatrix={data.linkage_matrix as LinkageMatrix}
-      />
-    );
-  }
-
-  return <ModelVisualizationDump data={data} />;
-}
-
-/* -------------------------------------------------------------------------- */
-/* Metric helpers                                                             */
-/* -------------------------------------------------------------------------- */
-
-function metricsOmitFor(modelType: string): string[] {
-  return modelType === "classifier"
-    ? ["confusion_matrix", "labels"]
-    : [];
-}
-
-/* -------------------------------------------------------------------------- */
-/* Main chart                                                                 */
-/* -------------------------------------------------------------------------- */
-
-function TypeChart({
-  result,
-}: {
-  result: TrainedModelResponse;
-}) {
-  const metrics = result.metrics as Record<string, unknown>;
-
+function metricTiles(result: TrainedModelResponse): [string, unknown][] {
+  const m = result.metrics as Record<string, unknown>;
   switch (result.model_type) {
     case "classifier":
-      return (
-        <ConfusionMatrixChart
-          confusionMatrix={
-            metrics.confusion_matrix as number[][]
-          }
-          labels={metrics.labels as string[]}
-        />
-      );
-
+      return [
+        ["Accuracy", m.accuracy],
+        ["Precision", m.precision],
+        ["Recall", m.recall],
+        ["F1", m.f1],
+      ];
+    case "regressor":
+      return [
+        ["R²", m.r2],
+        ["MAE", m.mae],
+        ["RMSE", m.rmse],
+        ["MSE", m.mse],
+      ];
     case "clusterer": {
-      const plotData = result.plot_data as {
-        points: number[][];
-        labels: number[];
-      } | null;
-
-      if (!plotData) {
-        return (
-          <NoChart reason="No cluster scatter data returned for this run." />
-        );
-      }
-
-      return (
-        <ClusterScatterChart
-          points={plotData.points}
-          labels={plotData.labels}
-        />
-      );
+      const labels = (result.plot_data as { labels?: number[] } | null)?.labels;
+      const clusters = labels ? new Set(labels.filter((l) => l !== -1)).size : null;
+      return [
+        ["Clusters", clusters],
+        ["Silhouette", m.silhouette_score],
+        ["Davies–Bouldin", m.davies_bouldin_score],
+        ["Inertia", m.inertia],
+      ];
     }
-
-    case "regressor": {
-      const plotData = result.plot_data as {
-        y_true: number[];
-        y_pred: number[];
-      } | null;
-
-      if (!plotData) {
-        return (
-          <NoChart reason="No predicted-vs-actual data returned for this run." />
-        );
-      }
-
-      return (
-        <PredictedVsActualChart
-          yTrue={plotData.y_true}
-          yPred={plotData.y_pred}
-        />
-      );
+    case "dimensionality_reducer": {
+      const ratios = (m.explained_variance_ratio as (number | null)[] | undefined) ?? [];
+      const defined = ratios.filter((r): r is number => r !== null);
+      return [
+        ["Components", ratios.length],
+        ["Variance kept", defined.reduce((a, b) => a + b, 0)],
+        ["PC1 share", defined[0] ?? null],
+      ];
     }
-
-    case "dimensionality_reducer":
-      return (
-        <VariancePlotChart
-          explainedVarianceRatio={
-            metrics.explained_variance_ratio as (number | null)[]
-          }
-        />
-      );
-
     default:
-      return (
-        <NoChart
-          reason={`Unrecognised model type '${result.model_type}'.`}
-        />
-      );
+      throw new Error(`Unrecognised model type '${result.model_type}'.`);
   }
 }
 
-/* -------------------------------------------------------------------------- */
-/* Empty chart state                                                          */
-/* -------------------------------------------------------------------------- */
-
-function NoChart({ reason }: { reason: string }) {
+function MetricTiles({ result }: { result: TrainedModelResponse }) {
+  const tiles = metricTiles(result);
   return (
-    <div className="flex min-h-32 items-center justify-center text-center">
-      <p className="max-w-md text-sm text-muted">{reason}</p>
-    </div>
+    <dl className="m-0 grid shrink-0 grid-cols-4 gap-6">
+      {tiles.map(([label, value]) => (
+        <div key={label} className="min-w-0">
+          <dt className="font-mono text-[24px] text-muted">{label}</dt>
+          <dd className="m-0 font-serif text-[96px] leading-[1.1] font-medium">{formatTile(value)}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
 /* -------------------------------------------------------------------------- */
-/* Fallback visualisation                                                     */
+/* Figures                                                                    */
 /* -------------------------------------------------------------------------- */
 
-function ModelVisualizationDump({
-  data,
-}: {
-  data: Record<string, unknown>;
-}) {
+type Fig4Option = { id: string; label: string; title: string; node: ReactNode; caption?: ReactNode; scroll?: boolean };
+
+function Figures({ result }: { result: TrainedModelResponse }) {
+  const fig3 = typeFigure(result);
+  const options = fig4Options(result);
+  const [pick, setPick] = useState(0);
+  const active = options[Math.min(pick, options.length - 1)];
+
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 font-mono text-xs">
+    <div className={`grid min-h-0 flex-1 gap-12 ${active ? "grid-cols-2" : "grid-cols-1"}`}>
+      <Figure n={3} title={fig3.title} caption={fig3.caption}>
+        {fig3.node}
+      </Figure>
+      {active && (
+        <Figure n={4} title={active.title} caption={active.caption}>
+          {options.length > 1 && (
+            <div role="tablist" aria-label="Figure" className="mb-2 flex gap-8">
+              {options.map((o, i) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={o === active}
+                  onClick={() => setPick(i)}
+                  className={`border-b-4 py-1 text-[24px] ${
+                    o === active ? "border-b-ink font-semibold text-ink" : "border-b-transparent text-muted"
+                  }`}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {active.scroll ? (
+            <div className="h-[330px] overflow-auto border border-rule">{active.node}</div>
+          ) : (
+            active.node
+          )}
+        </Figure>
+      )}
+    </div>
+  );
+}
+
+function typeFigure(result: TrainedModelResponse): { title: string; node: ReactNode; caption?: ReactNode } {
+  const m = result.metrics as Record<string, unknown>;
+  switch (result.model_type) {
+    case "classifier": {
+      const cm = m.confusion_matrix as number[][];
+      const wrong = cm.reduce((sum, row, i) => sum + row.reduce((a, b, j) => a + (i === j ? 0 : b), 0), 0);
+      return {
+        title: wrong === 0 ? "No test rows misclassified" : `${wrong} test row${wrong === 1 ? "" : "s"} misclassified`,
+        node: <ConfusionMatrixChart confusionMatrix={cm} labels={m.labels as string[]} />,
+      };
+    }
+    case "clusterer": {
+      const plot = result.plot_data as { points: number[][]; labels: number[] } | null;
+      if (!plot) return { title: "Cluster scatter", node: <NoChart reason="No cluster scatter data returned for this run." /> };
+      return {
+        title: clusterCaption(plot.labels),
+        node: <ClusterScatterChart points={plot.points} labels={plot.labels} className="h-[330px]" />,
+        caption: "Marker shapes distinguish clusters; a cross marks noise (-1).",
+      };
+    }
+    case "regressor": {
+      const plot = result.plot_data as { y_true: number[]; y_pred: number[] } | null;
+      if (!plot) return { title: "Predicted against actual", node: <NoChart reason="No predicted-vs-actual data returned for this run." /> };
+      return {
+        title: `Predicted against actual on ${plot.y_true.length} test rows`,
+        node: <PredictedVsActualChart yTrue={plot.y_true} yPred={plot.y_pred} className="h-[330px]" />,
+        caption: "The dashed line marks a perfect prediction.",
+      };
+    }
+    case "dimensionality_reducer": {
+      const ratios = m.explained_variance_ratio as (number | null)[];
+      return {
+        title: "Variance carried by each component",
+        node: <VariancePlotChart explainedVarianceRatio={ratios} className="h-[330px]" />,
+        caption: varianceCaption(ratios),
+      };
+    }
+    default:
+      throw new Error(`Unrecognised model type '${result.model_type}'.`);
+  }
+}
+
+/** Fig. 4's content: feature importance where the model reports it, plus its
+ * own visualisation where it ships one. More than one becomes a switcher,
+ * never a stack. */
+function fig4Options(result: TrainedModelResponse): Fig4Option[] {
+  const options: Fig4Option[] = [];
+
+  if (result.feature_importance) {
+    const top = Object.entries(result.feature_importance).sort(([, a], [, b]) => b - a)[0];
+    options.push({
+      id: "importance",
+      label: "Feature importance",
+      title: top ? `${top[0]} carries the most weight` : "Feature importance",
+      node: <FeatureImportanceChart featureImportance={result.feature_importance} className="h-[340px]" />,
+    });
+  }
+
+  const data = result.visualization_data;
+  if (data) {
+    if ("tree_structure" in data) {
+      options.push({
+        id: "tree",
+        label: "Tree",
+        title: "The fitted tree",
+        node: <TreeStructureChart data={data.tree_structure as TreeStructurePayload} />,
+        scroll: true,
+      });
+    } else if ("shap_values" in data) {
+      const m = result.metrics as Record<string, unknown>;
+      options.push({
+        id: "shap",
+        label: "SHAP values",
+        title: "Mean absolute SHAP value per feature",
+        node: (
+          <ShapValuesChart
+            shapValues={data.shap_values as ShapValues}
+            featureNames={Array.from({ length: result.n_features }, (_, i) => `feature_${i}`)}
+            classLabels={(m.labels as string[] | undefined) ?? []}
+            className="h-[340px]"
+          />
+        ),
+      });
+    } else if ("linkage_matrix" in data) {
+      options.push({
+        id: "dendrogram",
+        label: "Dendrogram",
+        title: "How the samples merge",
+        node: <DendrogramChart linkageMatrix={data.linkage_matrix as LinkageMatrix} />,
+        scroll: true,
+      });
+    } else {
+      options.push({ id: "other", label: "Model output", title: "Model-specific output", node: <VisualizationDump data={data} /> });
+    }
+  }
+
+  return options;
+}
+
+function NoChart({ reason }: { reason: string }) {
+  return <p className="m-0 max-w-md text-[24px] text-muted">{reason}</p>;
+}
+
+function VisualizationDump({ data }: { data: Record<string, unknown> }) {
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 font-mono text-[24px]">
       {Object.entries(data).map(([key, value]) => (
         <Fragment key={key}>
           <dt className="text-muted">{key}</dt>
-
           <dd className="break-all text-ink">
-            {Array.isArray(value)
-              ? `[${value.length} values]`
-              : JSON.stringify(value)}
+            {Array.isArray(value) ? `[${value.length} values]` : JSON.stringify(value)}
           </dd>
         </Fragment>
       ))}

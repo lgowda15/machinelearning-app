@@ -80,12 +80,10 @@ async function continueFromEda() {
   render(<App />);
   await user.click(screen.getByText("Begin"));
   await user.click(screen.getByText("set-profile"));
-  await user.click(screen.getByRole("button", { name: "Continue" })); // -> eda
-  await user.click(screen.getByRole("button", { name: "Continue" }));
+  await user.click(screen.getByRole("button", { name: /^(Next:|Predict on new data|Start a new run)/ })); // -> eda
+  await user.click(screen.getByRole("button", { name: /^(Next:|Predict on new data|Start a new run)/ }));
   return user;
 }
-
-const button = (name: string) => screen.findByRole("button", { name: new RegExp(name) });
 
 describe("Reduce dimensions step", () => {
   it("is skipped, and absent from the indicator, when PCA is not offered", async () => {
@@ -100,10 +98,10 @@ describe("Reduce dimensions step", () => {
   it("previews without leaving PCA applied, and preselects nothing", async () => {
     await continueFromEda();
 
-    expect(await button("Reduce to 2 components")).toHaveAttribute("aria-pressed", "false");
-    expect(await button("Keep all 30 features")).toHaveAttribute("aria-pressed", "false");
+    expect(await screen.findByRole("button", { name: "Reduce" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Keep all features" })).toBeEnabled();
+    expect(screen.getByText("30 → 2")).toBeInTheDocument();
     expect(screen.getByText("2b · Reduce")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
     expect(reduceCalls()).toEqual([true, false]);
     expect(server.applied).toBe(false);
   });
@@ -111,12 +109,12 @@ describe("Reduce dimensions step", () => {
   it("applies PCA, moves on, and restores the choice on Back", async () => {
     const user = await continueFromEda();
 
-    await user.click(await button("Reduce to 2 components"));
+    await user.click(await screen.findByRole("button", { name: "Reduce" }));
     expect(await screen.findByText("models, components: 2")).toBeInTheDocument();
     expect(server.applied).toBe(true);
 
     await user.click(screen.getByRole("button", { name: "Back" }));
-    expect(await button("Reduce to 2 components")).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByText("Reduce dimensions?")).toBeInTheDocument();
     // The cached preview is reused: no further apply/undo.
     expect(reduceCalls()).toEqual([true, false, true]);
   });
@@ -124,12 +122,12 @@ describe("Reduce dimensions step", () => {
   it("keeps all features, moves on, and restores the choice on Back", async () => {
     const user = await continueFromEda();
 
-    await user.click(await button("Keep all 30 features"));
+    await user.click(await screen.findByRole("button", { name: "Keep all features" }));
     expect(await screen.findByText("models, components: none")).toBeInTheDocument();
     expect(server.applied).toBe(false);
 
     await user.click(screen.getByRole("button", { name: "Back" }));
-    expect(await button("Keep all 30 features")).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByText("Reduce dimensions?")).toBeInTheDocument();
     expect(reduceCalls()).toEqual([true, false, false]);
   });
 

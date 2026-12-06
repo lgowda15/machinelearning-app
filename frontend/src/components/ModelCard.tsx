@@ -40,7 +40,7 @@ export function ModelCard({
         border
         border-l-4
         px-5
-        py-3
+        py-2.5
         text-left
         ${
           selected
@@ -51,11 +51,11 @@ export function ModelCard({
         }
       `}
     >
-      <h3 className="min-w-0 truncate text-[28px] font-medium text-ink">{model.model_name}</h3>
-
-      <span className={`shrink-0 font-mono text-[24px] font-medium ${typeText}`}>
-        {model.model_type}
-      </span>
+      <div className="min-w-0">
+        <h3 className="m-0 text-[28px] leading-tight font-medium text-ink">{model.model_name}</h3>
+        <span className={`font-mono text-[24px] ${typeText}`}>{model.model_type}</span>
+      </div>
+      {selected && <span aria-hidden="true" className={`shrink-0 text-[28px] ${typeText}`}>✓</span>}
     </button>
   );
 }

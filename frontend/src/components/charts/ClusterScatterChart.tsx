@@ -1,18 +1,11 @@
-import {
-  CartesianGrid,
-  Legend,
-  Scatter,
-  ScatterChart,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { CartesianGrid, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartFrame } from "./ChartFrame";
-import { AXIS_TICK, TOOLTIP_STYLE, markerShapeForCluster } from "./chartTheme";
+import { ANIMATION, AXIS_BARE, GRID_BOTH, TOOLTIP_STYLE, axisTick, dataColorForIndex, markerShapeForCluster } from "./chartTheme";
 
 interface ClusterScatterChartProps {
   points: number[][]; // [x, y] per test sample -- app.core.metrics._cluster_scatter_points
   labels: number[]; // predicted cluster id per sample; -1 is noise (never relabelled, CLAUDE.md)
+  className?: string;
   // Set together only for the PDF report's off-screen capture -- see ChartFrame.
   width?: number;
   height?: number;
@@ -21,17 +14,11 @@ interface ClusterScatterChartProps {
 
 const NOISE_LABEL = -1;
 
-/** Screen 5's clusterer chart (frontend.md). `points` is a 2D projection
- * for display only (PCA when there were more than two features to
- * project, computed server-side so this component stays a thin renderer --
- * see metrics.py's docstring for why). Clusters are told apart by marker
- * shape, not colour, so every ordinary cluster shares one fill: the
- * clusterer's model-type accent (frontend.md's colour coding), the same
- * teal-green as this model's card in Model Selection. --signal stays
- * reserved for noise, the one flagged category -- --signal still marks
- * "the thing in focus" generally, it's just no longer this chart's
- * type colour. */
-export function ClusterScatterChart({ points, labels, width, height, isAnimationActive }: ClusterScatterChartProps) {
+/** Clusters as marker shapes plus `--color-data-*` in order; noise (-1) is a
+ * cross in the last data colour. Model-type colours are never used inside a
+ * chart. A direct key sits above the plot. */
+export function ClusterScatterChart({ points, labels, className = "h-[360px]", width, height }: ClusterScatterChartProps) {
+  const tick = axisTick(width !== undefined);
   const byLabel = new Map<number, { x: number; y: number }[]>();
   points.forEach((point, i) => {
     const label = labels[i];
@@ -42,42 +29,46 @@ export function ClusterScatterChart({ points, labels, width, height, isAnimation
 
   const clusterIds = [...byLabel.keys()].filter((id) => id !== NOISE_LABEL).sort((a, b) => a - b);
   const noisePoints = byLabel.get(NOISE_LABEL);
-  const noiseCount = noisePoints?.length ?? 0;
 
   return (
-    <div>
-      <ChartFrame className="h-64" width={width} height={height}>
-        <ScatterChart margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
-          <CartesianGrid stroke="var(--color-rule)" />
-          <XAxis type="number" dataKey="x" name="Component 1" tick={AXIS_TICK} />
-          <YAxis type="number" dataKey="y" name="Component 2" tick={AXIS_TICK} />
-          <Tooltip {...TOOLTIP_STYLE} cursor={{ strokeDasharray: "3 3", stroke: "var(--color-rule)" }} />
-          <Legend wrapperStyle={{ fontFamily: "var(--font-mono)", fontSize: 11 }} />
-          {clusterIds.map((clusterId, index) => (
-            <Scatter
-              key={clusterId}
-              name={`cluster ${clusterId}`}
-              data={byLabel.get(clusterId)}
-              fill="var(--color-type-cluster)"
-              shape={markerShapeForCluster(index)}
-              isAnimationActive={isAnimationActive}
-            />
-          ))}
-          {noisePoints && (
-            <Scatter
-              name="noise"
-              data={noisePoints}
-              fill="var(--color-signal)"
-              shape="cross"
-              isAnimationActive={isAnimationActive}
-            />
-          )}
-        </ScatterChart>
-      </ChartFrame>
-      <p className="mt-1 font-mono text-xs text-muted">
-        {clusterIds.length} cluster{clusterIds.length === 1 ? "" : "s"} · {noiseCount} noise point
-        {noiseCount === 1 ? "" : "s"}
-      </p>
-    </div>
+    <ChartFrame
+      className={className}
+      width={width}
+      height={height}
+      label={`${clusterIds.length} clusters and ${noisePoints?.length ?? 0} noise points`}
+    >
+      <ScatterChart margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+        <CartesianGrid {...GRID_BOTH} />
+        <XAxis type="number" dataKey="x" name="Component 1" tick={tick} {...AXIS_BARE} />
+        <YAxis type="number" dataKey="y" name="Component 2" tick={tick} width={width !== undefined ? 40 : 84} {...AXIS_BARE} />
+        <Tooltip {...TOOLTIP_STYLE} cursor={{ strokeDasharray: "3 3", stroke: "var(--color-rule)" }} />
+        {clusterIds.map((clusterId, index) => (
+          <Scatter
+            key={clusterId}
+            name={`cluster ${clusterId}`}
+            data={byLabel.get(clusterId)}
+            fill={dataColorForIndex(index)}
+            shape={markerShapeForCluster(index)}
+            isAnimationActive={ANIMATION}
+          />
+        ))}
+        {noisePoints && (
+          <Scatter
+            name="noise"
+            data={noisePoints}
+            fill="var(--color-data-5)"
+            shape="cross"
+            isAnimationActive={ANIMATION}
+          />
+        )}
+      </ScatterChart>
+    </ChartFrame>
   );
+}
+
+/** A one-line text alternative / caption for the scatter. */
+export function clusterCaption(labels: number[]): string {
+  const ids = new Set(labels.filter((l) => l !== NOISE_LABEL));
+  const noise = labels.filter((l) => l === NOISE_LABEL).length;
+  return `${ids.size} cluster${ids.size === 1 ? "" : "s"} · ${noise} noise point${noise === 1 ? "" : "s"}`;
 }

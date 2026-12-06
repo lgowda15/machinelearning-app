@@ -1,22 +1,10 @@
-import { useState } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import { ScreenHeader } from "../ScreenHeader";
-import { ScreenPanel } from "../ScreenPanel";
-import { AXIS_TICK, TOOLTIP_STYLE, dataColorForIndex } from "../charts/chartTheme";
-import { formatMetricValue } from "../../lib/format";
-import {
-  typeBorderClass,
-  typeTextClass,
-} from "../../lib/modelType";
+import { useEffect, useMemo, useState } from "react";
+import { DotPlot, Marker, shapeForIndex, type DotPlotRow } from "../charts/DotPlot";
+import { dataColorForIndex } from "../charts/chartTheme";
+import { Figure } from "../charts/Figure";
+import { MarginNote, ScreenPanel } from "../ScreenPanel";
+import { metricLabel, sortMetrics } from "../../lib/metricLabels";
+import { testRowCount } from "../../lib/testRows";
 import type { useComparison } from "../../hooks/useComparison";
 import type { components } from "../../types/api";
 
@@ -27,470 +15,148 @@ interface CompareScreenProps {
   comparisonState: ReturnType<typeof useComparison>;
 }
 
-/**
- * Screen 7:
- * - Select trained models
- * - Clearly communicate comparison requirements
- * - Show comparison results as a visual comparison workspace
- * - Models remain in selection order; no automatic ranking
- */
-export function CompareScreen({
-  trainingResults,
-  comparisonState,
-}: CompareScreenProps) {
-  const { result, loading, error, compare, reset } = comparisonState;
-  const [selected, setSelected] = useState<string[]>([]);
+const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const word = (n: number) => WORDS[n] ?? String(n);
 
-  if (!trainingResults || trainingResults.results.length === 0) {
+/**
+ * Step 7 (mockups/07-compare.html): the trained models side by side on one
+ * full-width dot plot, in the order they were picked, never sorted by score.
+ * All trained models of the first model's type are compared; the legend
+ * entries can be switched off. Models of a different type are shown but
+ * disabled, since only models of one type share metrics.
+ */
+export function CompareScreen({ trainingResults, comparisonState }: CompareScreenProps) {
+  const { result, loading, error, compare } = comparisonState;
+  const trained = useMemo(() => trainingResults?.results ?? [], [trainingResults]);
+  const baseType = trained[0]?.model_type;
+
+  const [excluded, setExcluded] = useState<string[]>([]);
+  const selected = trained.filter((m) => m.model_type === baseType && !excluded.includes(m.model_key));
+  const selectionKey = selected.map((m) => m.model_key).join("|");
+  const trainingId = trainingResults?.training_id;
+
+  useEffect(() => {
+    if (!trainingId || selected.length < 2) return;
+    const wanted = selectionKey.split("|");
+    if (result && result.models.map((m) => m.model_key).join("|") === selectionKey) return;
+    void compare(wanted.map((model_key) => ({ training_id: trainingId, model_key })));
+    // `result` is deliberately not a dependency: the effect must run when the selection changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectionKey, trainingId, compare]);
+
+  if (trained.length < 2) {
     return (
       <ScreenPanel>
-        <div className="flex flex-col items-center justify-center py-12 text-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-none bg-ground text-muted">
-            —
-          </div>
-
-          <h1 className="text-base font-semibold text-ink">
-            Nothing to compare yet
-          </h1>
-
-          <p className="mt-2 max-w-md text-sm text-muted">
-            Train at least two models before comparing their results.
-          </p>
-        </div>
+        <h1 className="m-0 font-serif text-[56px] leading-[1.1] font-semibold">Nothing to compare yet</h1>
+        <p className="m-0 max-w-[900px] text-[28px] text-muted">
+          Train at least two models of the same type before comparing their results.
+        </p>
       </ScreenPanel>
     );
   }
 
-  const byKey = new Map(
-    trainingResults.results.map((r) => [r.model_key, r]),
-  );
+  const nTest = testRowCount(selected[0] ?? trained[0]);
+  const k = selected.length;
+  const note = trained[0].note;
 
-  const selectedModels = selected
-    .map((key) => byKey.get(key)!)
-    .filter(Boolean);
+  const current =
+    result && result.models.map((m) => m.model_key).join("|") === selectionKey ? result : null;
+  const numericMetrics = current
+    ? sortMetrics(current.common_metrics).filter((metric) => current.models.every((m) => typeof m.metrics[metric] === "number"))
+    : [];
+  const rows: DotPlotRow[] = numericMetrics.map((metric) => ({
+    metric: metricLabel(metric),
+    values: Object.fromEntries(current!.models.map((m) => [m.model_key, m.metrics[metric] as number])),
+  }));
 
-  const distinctTypes = new Set(
-    selectedModels.map((m) => m.model_type),
-  );
+  const allBounded = rows.length > 0 && rows.every((r) => Object.values(r.values).every((v) => v >= 0 && v <= 1));
+  const allValues = rows.flatMap((r) => Object.values(r.values));
+  const title = allBounded
+    ? `All ${word(k)} score between ${Math.min(...allValues).toFixed(2)} and ${Math.max(...allValues).toFixed(2)} on every metric`
+    : "Each metric on its own axis, models in the order you picked them";
 
-  const mixedTypes = distinctTypes.size > 1;
-
-  const toggle = (key: string) => {
-    reset();
-
-    setSelected((prev) =>
-      prev.includes(key)
-        ? prev.filter((k) => k !== key)
-        : [...prev, key],
-    );
-  };
-
-  const handleCompare = () => {
-    if (selected.length < 2 || mixedTypes) return;
-
-    compare(
-      selected.map((model_key) => ({
-        training_id: trainingResults.training_id,
-        model_key,
-      })),
-    );
-  };
-
-  const canCompare =
-    selected.length >= 2 && !mixedTypes && !loading;
+  const rowsPerTest = nTest ? Math.round(0.01 * nTest) : null;
 
   return (
-    <ScreenPanel>
-      <ScreenHeader
-        title="Compare"
-        description="Select two or more trained models of the same type to compare their performance."
-      />
-
-      {/* Model selection */}
-      <section className="mb-6 rounded-panel border border-rule bg-ground p-5">
-        <div className="mb-4 flex items-center justify-between gap-4">
+    <ScreenPanel
+      margin={
+        <>
           <div>
-            <h2 className="text-sm font-semibold text-ink">
-              Select models
-            </h2>
-
-            <p className="mt-1 text-xs text-muted">
-              {selected.length === 0
-                ? "Choose at least two models."
-                : `${selected.length} model${selected.length === 1 ? "" : "s"} selected`}
-            </p>
+            <i>Order:</i> as you picked them, not by score.
           </div>
-
-          {selected.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                reset();
-                setSelected([]);
-              }}
-              className="cursor-pointer text-xs font-medium text-muted transition-colors hover:text-ink"
-            >
-              Clear selection
-            </button>
+          {note && (
+            <div>
+              All {word(trained.length)} {note.charAt(0).toLowerCase() + note.slice(1)}.
+            </div>
           )}
-        </div>
+          <div>
+            <MarginNote>
+              {baseType === "classifier" && nTest
+                ? `A difference of 0.01 here is about ${rowsPerTest && rowsPerTest > 1 ? `${rowsPerTest} test rows` : "one test row"}. `
+                : ""}
+              Each row has its own axis and none starts at zero, so gaps look larger than they are.
+            </MarginNote>
+          </div>
+        </>
+      }
+    >
+      <h1 className="m-0 font-serif text-[56px] leading-[1.1] font-semibold">
+        {nTest ? `Same ${nTest} test rows, ${word(k)} models` : `${word(k)[0].toUpperCase()}${word(k).slice(1)} models, side by side`}
+      </h1>
 
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {trainingResults.results.map((model) => {
-            const isSelected = selected.includes(model.model_key);
-
+      <Figure n={5} title={current ? title : "Comparing…"}>
+        <div role="group" aria-label="Models" className="mb-1.5 mt-0 flex flex-wrap gap-x-9 gap-y-2.5 text-[26px]">
+          {trained.map((m, i) => {
+            const sameType = m.model_type === baseType;
+            const on = sameType && !excluded.includes(m.model_key);
+            const idx = selected.findIndex((s) => s.model_key === m.model_key);
             return (
               <button
-                key={model.model_key}
+                key={m.model_key}
                 type="button"
-                aria-pressed={isSelected}
-                onClick={() => toggle(model.model_key)}
-                className={`
-                  flex
-                  min-h-20
-                  items-center
-                  gap-3
-                  rounded-panel
-                  border
-                  bg-surface
-                  px-4
-                  py-3
-                  text-left
-                  transition-all
-                  duration-150
-                  ${
-                    isSelected
-                      ? `${typeBorderClass(model.model_type)} `
-                      : "cursor-pointer border-rule hover:border-ink/40 hover:"
-                  }
-                `}
+                aria-pressed={on}
+                disabled={!sameType}
+                title={sameType ? undefined : "A different model type: its metrics are not comparable"}
+                onClick={() =>
+                  setExcluded((prev) =>
+                    prev.includes(m.model_key) ? prev.filter((k2) => k2 !== m.model_key) : [...prev, m.model_key],
+                  )
+                }
+                className={`inline-flex items-center gap-2 ${on ? "text-ink" : "text-muted line-through"}`}
               >
-                {/* Selection indicator */}
-                <span
-                  className={`
-                    flex
-                    h-7
-                    w-7
-                    shrink-0
-                    items-center
-                    justify-center
-                    rounded-panel
-                    border
-                    font-mono
-                    text-xs
-                    ${
-                      isSelected
-                        ? `${typeBorderClass(model.model_type)} ${typeTextClass(model.model_type)}`
-                        : "border-rule text-muted"
-                    }
-                  `}
-                >
-                  {isSelected ? "✓" : ""}
-                </span>
-
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-ink">
-                    {model.model_name}
-                  </p>
-
-                  <p
-                    className={`mt-1 font-mono text-xs uppercase tracking-wide ${
-                      isSelected
-                        ? typeTextClass(model.model_type)
-                        : "text-muted"
-                    }`}
-                  >
-                    {model.model_type}
-                  </p>
-                </div>
+                <svg width={26} height={26} viewBox="0 0 26 26" aria-hidden="true">
+                  <Marker
+                    shape={shapeForIndex(on ? idx : i)}
+                    x={13}
+                    y={13}
+                    r={9}
+                    fill={on ? dataColorForIndex(idx) : "var(--color-data-4)"}
+                  />
+                </svg>
+                {m.model_name}
               </button>
             );
           })}
         </div>
 
-        {/* Selection guidance */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-4">
-          <p className="text-xs text-muted">
-            Models are compared in the order you select them.
+        {selected.length < 2 && <p className="m-0 text-[28px] text-muted">Select at least two models to compare.</p>}
+        {loading && <p className="m-0 text-[28px] text-muted">Comparing…</p>}
+        {error && (
+          <p role="alert" className="m-0 text-[28px]">
+            Comparison failed: {error.message}
           </p>
-
-          <button
-            type="button"
-            onClick={handleCompare}
-            disabled={!canCompare}
-            className="btn-primary"
-          >
-            {loading ? "Comparing…" : "Compare selected models"}
-          </button>
-        </div>
-      </section>
-
-      {/* Mixed model types */}
-      {mixedTypes && (
-        <div className="mb-6 rounded-panel border border-rule bg-ground px-4 py-3">
-          <p className="text-sm font-medium text-ink">
-            Models cannot be compared together
-          </p>
-
-          <p className="mt-1 text-xs leading-relaxed text-muted">
-            Select models of the same type. Your current selection contains{" "}
-            {[...distinctTypes].join(", ")}.
-          </p>
-        </div>
-      )}
-
-      {/* Too few models */}
-      {selected.length === 1 && !mixedTypes && (
-        <p className="mb-6 text-xs text-muted">
-          Select at least one more model to enable comparison.
-        </p>
-      )}
-
-      {/* Error */}
-      {error && (
-        <div className="mb-6 rounded-panel border border-rule bg-ground px-4 py-3">
-          <p className="text-sm font-medium text-ink">
-            Comparison failed
-          </p>
-
-          <p className="mt-1 text-xs text-muted">
-            {error.message}
-          </p>
-        </div>
-      )}
-
-      {/* Results */}
-      {result && <ComparisonResult result={result} />}
+        )}
+        {current && rows.length > 0 && (
+          <DotPlot
+            models={current.models.map((m) => ({ key: m.model_key, name: m.model_name }))}
+            rows={rows}
+            label={`Dot plot of ${rows.map((r) => r.metric).join(", ")} for ${k} models`}
+          />
+        )}
+        {current && rows.length === 0 && (
+          <p className="m-0 text-[28px] text-muted">These models do not share any numeric metrics that can be compared.</p>
+        )}
+      </Figure>
     </ScreenPanel>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/* Comparison result                                                         */
-/* -------------------------------------------------------------------------- */
-
-function ComparisonResult({
-  result,
-}: {
-  result: components["schemas"]["ComparisonResponse"];
-}) {
-  if (result.common_metrics.length === 0) {
-    return (
-      <div className="rounded-panel border border-rule bg-ground px-4 py-6 text-center">
-        <p className="text-sm font-medium text-ink">
-          No common metrics available
-        </p>
-
-        <p className="mt-1 text-xs text-muted">
-          These models do not share any metrics that can be compared.
-        </p>
-      </div>
-    );
-  }
-
-  const numericMetrics = result.common_metrics.filter((metric) =>
-    result.models.every(
-      (m) => typeof m.metrics[metric] === "number",
-    ),
-  );
-
-  const chartData = numericMetrics.map((metric) => {
-    const row: Record<string, string | number> = { metric };
-
-    result.models.forEach((m) => {
-      row[m.model_key] = m.metrics[metric] as number;
-    });
-
-    return row;
-  });
-
-  return (
-    <div className="space-y-6">
-      {/* Result heading */}
-      <div className="border-b border-rule pb-4">
-        <p className="font-mono text-xs uppercase tracking-wider text-muted">
-          Comparison complete
-        </p>
-
-        <h2 className="mt-1 text-lg font-semibold text-ink">
-          Model comparison
-        </h2>
-
-        <p className="mt-1 text-sm text-muted">
-          Metrics are shown side-by-side in your original selection order.
-        </p>
-      </div>
-
-      {/* Model summary cards */}
-      <div
-        className={`grid gap-3 ${
-          result.models.length === 2
-            ? "md:grid-cols-2"
-            : "md:grid-cols-2 xl:grid-cols-3"
-        }`}
-      >
-        {result.models.map((model, index) => (
-          <div
-            key={model.model_key}
-            className={`
-              rounded-panel
-              border
-              border-rule
-              border-l-4
-              bg-surface
-              px-4
-              py-4
-              ${typeBorderClass(model.model_type)}
-            `}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex min-w-0 items-start gap-3">
-                <span className="font-mono text-xs text-muted">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-
-                <div className="min-w-0">
-                  <h3 className="truncate text-sm font-semibold text-ink">
-                    {model.model_name}
-                  </h3>
-
-                  <p
-                    className={`mt-1 font-mono text-xs uppercase tracking-wide ${typeTextClass(
-                      model.model_type,
-                    )}`}
-                  >
-                    {model.model_type}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Metrics table */}
-      <section>
-        <div className="mb-3">
-          <h3 className="text-xs font-medium uppercase tracking-wide text-muted">
-            Metric comparison
-          </h3>
-        </div>
-
-        <div className="overflow-x-auto rounded-panel border border-rule bg-surface">
-          <table className="w-full min-w-[600px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-rule bg-ground">
-                <th className="px-4 py-3 text-xs font-medium uppercase tracking-wide text-muted">
-                  Metric
-                </th>
-
-                {result.models.map((m) => (
-                  <th
-                    key={m.model_key}
-                    className={`px-4 py-3 font-mono text-xs font-medium ${typeTextClass(
-                      m.model_type,
-                    )}`}
-                  >
-                    {m.model_name}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-
-            <tbody>
-              {result.common_metrics.map((metric) => (
-                <tr
-                  key={metric}
-                  className="border-b border-rule last:border-b-0"
-                >
-                  <td className="px-4 py-3 text-xs font-medium text-muted">
-                    {metric}
-                  </td>
-
-                  {result.models.map((m) => (
-                    <td
-                      key={m.model_key}
-                      className="px-4 py-3 font-mono text-sm text-ink"
-                    >
-                      {formatMetricValue(m.metrics[metric])}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* Visual comparison */}
-      {chartData.length > 0 && (
-        <section>
-          <div className="mb-3">
-            <h3 className="text-xs font-medium uppercase tracking-wide text-muted">
-              Visual comparison
-            </h3>
-
-            <p className="mt-1 text-xs text-muted">
-              Numeric metrics shown side-by-side. Models retain their
-              selection order.
-            </p>
-          </div>
-
-          <div className="h-80 rounded-panel border border-rule bg-ground p-4">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={chartData}
-                margin={{
-                  top: 8,
-                  right: 16,
-                  left: 0,
-                  bottom: 8,
-                }}
-              >
-                <CartesianGrid
-                  stroke="var(--color-rule)"
-                  vertical={false}
-                />
-
-                <XAxis
-                  dataKey="metric"
-                  tick={AXIS_TICK}
-                />
-
-                <YAxis
-                  tick={AXIS_TICK}
-                  width={48}
-                />
-
-                <Tooltip
-                  {...TOOLTIP_STYLE}
-                  cursor={{
-                    fill: "var(--color-rule)",
-                    opacity: 0.15,
-                  }}
-                />
-
-                <Legend
-                  wrapperStyle={{
-                    fontFamily: "var(--font-mono)",
-                    fontSize: 11,
-                  }}
-                />
-
-                {result.models.map((m, index) => (
-                  <Bar
-                    key={m.model_key}
-                    dataKey={m.model_key}
-                    name={m.model_name}
-                    fill={dataColorForIndex(index)}
-                    radius={2}
-                  />
-                ))}
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
-      )}
-    </div>
   );
 }

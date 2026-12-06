@@ -255,9 +255,9 @@ async function jumpToStep(user: ReturnType<typeof userEvent.setup>, index: numbe
 async function runTrainAndContinue(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByText("run-train"));
   await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Continue" })).not.toBeDisabled(),
+    expect(screen.getByRole("button", { name: /^(Next:|Predict on new data|Start a new run)/ })).not.toBeDisabled(),
   );
-  await user.click(screen.getByRole("button", { name: "Continue" })); // -> results
+  await user.click(screen.getByRole("button", { name: /^(Next:|Predict on new data|Start a new run)/ })); // -> results
 }
 
 /** Drives a fresh App from Start through Compare, producing a trained run
@@ -267,18 +267,18 @@ async function driveFullCycleWithResults(user: ReturnType<typeof userEvent.setup
 
   await user.click(screen.getByText("Begin"));
   await user.click(screen.getByText("set-profile-a"));
-  await user.click(screen.getByRole("button", { name: "Continue" })); // -> eda
-  await user.click(screen.getByRole("button", { name: "Continue" })); // -> model-selection
+  await user.click(screen.getByRole("button", { name: /^(Next:|Predict on new data|Start a new run)/ })); // -> eda
+  await user.click(screen.getByRole("button", { name: /^(Next:|Predict on new data|Start a new run)/ })); // -> model-selection
   await user.click(screen.getByText("toggle-model-a"));
-  await user.click(screen.getByRole("button", { name: "Continue" })); // -> training
+  await user.click(screen.getByRole("button", { name: /^(Next:|Predict on new data|Start a new run)/ })); // -> training
 
   await runTrainAndContinue(user);
-  await user.click(screen.getByRole("button", { name: "Continue" })); // -> predict
+  await user.click(screen.getByRole("button", { name: /^(Next:|Predict on new data|Start a new run)/ })); // -> predict
 
   await user.click(screen.getByText("run-predict"));
   await waitFor(() => expect(screen.getByText("predict-result: model_a")).toBeInTheDocument());
 
-  await user.click(screen.getByRole("button", { name: "Continue" })); // -> compare
+  await user.click(screen.getByRole("button", { name: /^(Next:|Predict on new data|Start a new run)/ })); // -> compare
 
   await user.click(screen.getByText("run-compare"));
   await waitFor(() => expect(screen.getByText("compare-result: accuracy")).toBeInTheDocument());
@@ -298,16 +298,16 @@ describe("App reset wiring", () => {
     await user.click(screen.getByText("toggle-model-a")); // deselect
     await user.click(screen.getByText("toggle-model-a")); // reselect, so Continue re-enables
 
-    await user.click(screen.getByRole("button", { name: "Continue" })); // -> training
+    await user.click(screen.getByRole("button", { name: /^(Next:|Predict on new data|Start a new run)/ })); // -> training
 
     // Re-training is required before Predict/Compare are reachable again --
     // trainingState.results was cleared along with the prediction/comparison.
     await runTrainAndContinue(user);
-    await user.click(screen.getByRole("button", { name: "Continue" })); // -> predict
+    await user.click(screen.getByRole("button", { name: /^(Next:|Predict on new data|Start a new run)/ })); // -> predict
 
     expect(screen.getByText("predict-result: none")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Continue" })); // -> compare
+    await user.click(screen.getByRole("button", { name: /^(Next:|Predict on new data|Start a new run)/ })); // -> compare
 
     expect(screen.getByText("compare-result: none")).toBeInTheDocument();
   });
@@ -326,17 +326,17 @@ describe("App reset wiring", () => {
     // handleProfile resets maxStepIndexReached to 0, so the whole cycle
     // (including a fresh training run) must be redone before Predict/
     // Compare are reachable again.
-    await user.click(screen.getByRole("button", { name: "Continue" })); // -> eda
-    await user.click(screen.getByRole("button", { name: "Continue" })); // -> model-selection
+    await user.click(screen.getByRole("button", { name: /^(Next:|Predict on new data|Start a new run)/ })); // -> eda
+    await user.click(screen.getByRole("button", { name: /^(Next:|Predict on new data|Start a new run)/ })); // -> model-selection
     await user.click(screen.getByText("toggle-model-a"));
-    await user.click(screen.getByRole("button", { name: "Continue" })); // -> training
+    await user.click(screen.getByRole("button", { name: /^(Next:|Predict on new data|Start a new run)/ })); // -> training
 
     await runTrainAndContinue(user);
-    await user.click(screen.getByRole("button", { name: "Continue" })); // -> predict
+    await user.click(screen.getByRole("button", { name: /^(Next:|Predict on new data|Start a new run)/ })); // -> predict
 
     expect(screen.getByText("predict-result: none")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Continue" })); // -> compare
+    await user.click(screen.getByRole("button", { name: /^(Next:|Predict on new data|Start a new run)/ })); // -> compare
 
     expect(screen.getByText("compare-result: none")).toBeInTheDocument();
   });

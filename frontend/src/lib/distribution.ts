@@ -36,3 +36,45 @@ export function topBucketCaption(buckets: DistributionBucket[]): string | null {
   const top = buckets.reduce((a, b) => (b.count > a.count ? b : a));
   return `Most common: ${top.label} (n=${top.count})`;
 }
+
+export interface Highlight {
+  /** Indices of the buckets that hold the middle mass of the values. */
+  indices: Set<number>;
+  /** The figure takeaway, e.g. "68% of values fall between 10.5 and 15.8". */
+  title: string;
+}
+
+/**
+ * The densest run of adjacent bins holding at least two thirds of the
+ * values, grown outward from the tallest bin. Numeric columns only; a
+ * categorical column highlights its most common value instead.
+ */
+export function middleMass(column: ColumnSummary): Highlight | null {
+  const dist = column.distribution;
+  if (dist.kind === "numeric") {
+    const counts = dist.counts;
+    const total = counts.reduce((a, b) => a + b, 0);
+    if (total === 0) return null;
+    let lo = counts.indexOf(Math.max(...counts));
+    let hi = lo;
+    let held = counts[lo];
+    while (held / total < 2 / 3 && (lo > 0 || hi < counts.length - 1)) {
+      const left = lo > 0 ? counts[lo - 1] : -1;
+      const right = hi < counts.length - 1 ? counts[hi + 1] : -1;
+      if (left >= right) held += counts[--lo];
+      else held += counts[++hi];
+    }
+    const fmt = (v: number) => Number(v.toPrecision(3)).toString();
+    const pct = Math.round((held / total) * 100);
+    return {
+      indices: new Set(Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)),
+      title: `${pct}% of values fall between ${fmt(dist.bin_edges[lo])} and ${fmt(dist.bin_edges[hi + 1])}`,
+    };
+  }
+  if (dist.categories.length === 0) return null;
+  const top = dist.counts.indexOf(Math.max(...dist.counts));
+  return {
+    indices: new Set([top]),
+    title: `${dist.categories[top]} is the most common value (${dist.counts[top]})`,
+  };
+}

@@ -1,16 +1,15 @@
-import { typeColorVar } from "../../lib/modelType";
 import type { LinkageMatrix } from "../../types/visualizationData";
 
 interface DendrogramChartProps {
   linkageMatrix: LinkageMatrix;
 }
 
-const PLOT_HEIGHT = 220;
-const LEAF_SPACING = 18;
-const MARGIN = { top: 8, right: 16, bottom: 20, left: 48 };
+const PLOT_HEIGHT = 240;
+const LEAF_SPACING = 30;
+const MARGIN = { top: 8, right: 16, bottom: 36, left: 72 };
 /** Above this many leaves, per-leaf tick labels would overlap into
  * illegibility, so they're dropped in favour of the sample-count caption. */
-const MAX_LABELLED_LEAVES = 40;
+const MAX_LABELLED_LEAVES = 20;
 
 /** Screen 5's model-specific visual for group_09's Hierarchical Clustering
  * (CLAUDE.md "Known gap", DATA_FLOW_GUIDE.md §5.3). Not one of Recharts'
@@ -23,7 +22,7 @@ const MAX_LABELLED_LEAVES = 40;
 export function DendrogramChart({ linkageMatrix }: DendrogramChartProps) {
   const nLeaves = linkageMatrix.length + 1;
   const maxDistance = Math.max(...linkageMatrix.map((row) => row[2]), 0) || 1;
-  const color = typeColorVar("clusterer");
+  const color = "var(--color-ink)";
 
   // Leaf x-order: recurse through the merge tree so sibling subtrees never
   // cross, the standard dendrogram leaf-ordering rule. Memoized since a
@@ -64,7 +63,7 @@ export function DendrogramChart({ linkageMatrix }: DendrogramChartProps) {
 
   return (
     <div>
-      <div className="overflow-x-auto rounded-panel border border-rule bg-surface p-2">
+      <div className="overflow-x-auto border border-rule p-2">
         <svg width={width} height={svgHeight} role="img" aria-label={`Dendrogram of ${nLeaves} samples`}>
           {yTicks.map((tick) => (
             <g key={tick}>
@@ -81,7 +80,7 @@ export function DendrogramChart({ linkageMatrix }: DendrogramChartProps) {
                 textAnchor="end"
                 dominantBaseline="middle"
                 fontFamily="var(--font-mono)"
-                fontSize={9}
+                fontSize={24}
                 fill="var(--color-muted)"
               >
                 {tick.toFixed(1)}
@@ -105,10 +104,10 @@ export function DendrogramChart({ linkageMatrix }: DendrogramChartProps) {
               <text
                 key={leafId}
                 x={px(leafId)}
-                y={MARGIN.top + PLOT_HEIGHT + 12}
+                y={MARGIN.top + PLOT_HEIGHT + 26}
                 textAnchor="middle"
                 fontFamily="var(--font-mono)"
-                fontSize={8}
+                fontSize={24}
                 fill="var(--color-muted)"
               >
                 {leafId}
@@ -116,9 +115,9 @@ export function DendrogramChart({ linkageMatrix }: DendrogramChartProps) {
             ))}
         </svg>
       </div>
-      <p className="mt-1 font-mono text-xs text-muted">
+      <p className="mt-1 text-[24px] text-muted">
         {nLeaves} samples, {linkageMatrix.length} merges, max distance {maxDistance.toFixed(3)}
-        {!showLeafTicks && " (leaf labels omitted above 40 samples)"}.
+        {!showLeafTicks && " (leaf labels omitted above 20 samples)"}.
       </p>
     </div>
   );
