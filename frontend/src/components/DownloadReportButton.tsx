@@ -21,7 +21,7 @@ function reportFilename(datasetName: string, now: Date): string {
 }
 
 /**
- * One button in StepShell's header, enabled once a training run exists
+ * One button in StepShell's action bar, enabled once a training run exists
  * (docs/plans/pdf-report.md's "Download button placement" design decision)
  * -- it reads whatever is currently in the lifted cycle state regardless of
  * which screen is mounted. jspdf/svg2pdf.js/jspdf-autotable/react-dom are
@@ -61,33 +61,12 @@ export function DownloadReportButton({ cycle }: DownloadReportButtonProps) {
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <button
-        type="button"
-        onClick={handleClick}
-        disabled={!enabled}
-        className={`
-          rounded-panel
-          border
-          px-3
-          py-1.5
-          font-mono
-          text-xs
-          uppercase
-          tracking-wide
-          transition-colors
-          duration-150
-          ${
-            enabled
-              ? "cursor-pointer border-white/40 text-white hover:border-signal hover:text-signal"
-              : "cursor-not-allowed border-white/15 text-white/35"
-          }
-        `}
-      >
-        {generating ? "Generating…" : "Download report"}
+      <button type="button" onClick={handleClick} disabled={!enabled} className="btn-secondary">
+        {generating ? "Generating…" : "Download report (PDF)"}
       </button>
 
       {error && (
-        <p className="max-w-56 text-right text-[10px] text-signal">
+        <p className="max-w-[420px] text-right text-[24px] text-type-cluster">
           Report failed: {error.message}
         </p>
       )}

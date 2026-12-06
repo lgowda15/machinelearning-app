@@ -1,19 +1,18 @@
 interface ScreenHeaderProps {
   title: string;
-  description: string;
+  description?: string;
 }
 
 /**
- * Single compact header line for a step screen -- StepShell's stepper
- * already names the current step, so this doesn't repeat a "Step N ·
- * Category" eyebrow, just the screen's own title and a one-line
- * description, collapsed onto the same line.
+ * A screen's own title (h1, serif) and an optional one-line lead. The step
+ * and the dataset name live in the shell's header and step bar, so nothing
+ * here restates them (DESIGN.md principle 2).
  */
 export function ScreenHeader({ title, description }: ScreenHeaderProps) {
   return (
-    <div className="mb-4 flex shrink-0 flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-rule pb-3">
-      <h1 className="text-base font-semibold text-ink">{title}</h1>
-      <p className="text-xs text-muted">{description}</p>
+    <div className="mb-5 shrink-0">
+      <h1 className="font-serif text-[56px] leading-[1.05] font-semibold text-ink">{title}</h1>
+      {description && <p className="mt-2 text-[28px] text-muted">{description}</p>}
     </div>
   );
 }

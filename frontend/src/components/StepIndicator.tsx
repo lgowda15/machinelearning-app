@@ -1,8 +1,4 @@
-import { Fragment } from "react";
 import { STEPS, type StepId } from "../types/steps";
-
-// With the extra step shown, shorter connectors keep the header within 1280px.
-const SHORT_CONNECTOR = "h-px w-2 bg-white/15";
 
 interface StepIndicatorProps {
   // null on the Start screen -- nothing is "current" before step 1 begins.
@@ -12,91 +8,83 @@ interface StepIndicatorProps {
   // been completed yet.
   maxStepIndexReached: number;
   onNavigate: (index: number) => void;
-  // The optional, unnumbered step after EDA. Omitted when not offered.
+  // The optional step 2b after Explore. Omitted when PCA is not offered, so
+  // the bar then has seven cells instead of eight.
   reduce?: { reachable: boolean; onNavigate: () => void };
 }
 
+const CELL = "flex h-16 items-center justify-center px-2 text-[26px] whitespace-nowrap";
+
 /**
- * The shell header's step indicator (frontend.md's Navigation section):
- * clicking a completed step jumps directly there, clicking the current step
- * does nothing, and steps after the current one are shown but disabled --
- * later steps depend on choices (a selected model, a trained result) that
- * later ones haven't made yet.
+ * The step bar (DESIGN.md SS6): 1px rule above, 3px ink rule below. The
+ * current cell is an ink fill with paper text; done steps are ink, future
+ * steps muted. Clicking a completed step jumps there; the current and later
+ * steps are disabled.
  */
 export function StepIndicator({ currentStep, maxStepIndexReached, onNavigate, reduce }: StepIndicatorProps) {
+  const columns = reduce ? "1fr 1fr 0.8fr 1fr 1fr 1fr 1fr 1fr" : "repeat(7, 1fr)";
+
   return (
     <ol
       aria-label="Progress"
-      className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto font-mono text-xs tracking-wide uppercase"
+      style={{ gridTemplateColumns: columns }}
+      className="m-0 grid list-none border-t border-t-rule border-b-[3px] border-b-ink p-0"
     >
       {STEPS.map((step, index) => {
         const isCurrent = step.id === currentStep;
         const isCompleted = !isCurrent && index <= maxStepIndexReached;
 
         return (
-          <Fragment key={step.id}>
-          <li className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              aria-current={isCurrent ? "step" : undefined}
-              disabled={!isCompleted}
-              onClick={() => isCompleted && onNavigate(index)}
-              className={
-                "flex h-6 w-6 shrink-0 items-center justify-center rounded-panel border " +
-                (isCurrent
-                  ? "border-signal text-signal"
-                  : isCompleted
-                    ? "cursor-pointer border-white/40 text-white hover:border-signal hover:text-signal"
-                    : "cursor-not-allowed border-white/15 text-white/35")
-              }
-            >
-              {index + 1}
-            </button>
-            <span className={isCurrent ? "text-white" : isCompleted ? "text-white/70" : "text-white/35"}>
-              {step.label}
-            </span>
-            {index < STEPS.length - 1 && (
-              <span aria-hidden="true" className={reduce ? SHORT_CONNECTOR : "mx-1 h-px w-6 bg-white/15"} />
-            )}
+          <li key={step.id} className="contents">
+            {cell({
+              current: isCurrent,
+              enabled: isCompleted,
+              label: `${index + 1} · ${step.label}`,
+              onClick: () => onNavigate(index),
+            })}
+            {step.id === "eda" && reduce &&
+              cell({
+                current: currentStep === "reduce",
+                enabled: reduce.reachable && currentStep !== "reduce",
+                label: "2b · Reduce",
+                italic: true,
+                onClick: reduce.onNavigate,
+              })}
           </li>
-          {step.id === "eda" && reduce && <ReduceStep current={currentStep === "reduce"} {...reduce} />}
-          </Fragment>
         );
       })}
     </ol>
   );
 }
 
-function ReduceStep({
+function cell({
   current,
-  reachable,
-  onNavigate,
+  enabled,
+  label,
+  italic = false,
+  onClick,
 }: {
   current: boolean;
-  reachable: boolean;
-  onNavigate: () => void;
+  enabled: boolean;
+  label: string;
+  italic?: boolean;
+  onClick: () => void;
 }) {
-  const enabled = reachable && !current;
+  const tone = current
+    ? "bg-ink font-semibold text-ground"
+    : enabled
+      ? "font-normal text-ink hover:bg-surface-alt"
+      : "font-normal text-muted";
 
   return (
-    <li className="flex shrink-0 items-center gap-2">
-      <button
-        type="button"
-        aria-current={current ? "step" : undefined}
-        disabled={!enabled}
-        onClick={onNavigate}
-        className={
-          "flex h-6 items-center rounded-panel border border-dashed px-1.5 uppercase " +
-          (current
-            ? "border-signal text-white"
-            : enabled
-              ? "cursor-pointer border-white/40 text-white/70 hover:border-signal hover:text-signal"
-              : "cursor-not-allowed border-white/15 text-white/35")
-        }
-      >
-        Reduce (optional)
-      </button>
-      <span aria-hidden="true" className={SHORT_CONNECTOR} />
-    </li>
+    <button
+      type="button"
+      aria-current={current ? "step" : undefined}
+      disabled={!enabled}
+      onClick={onClick}
+      className={`${CELL} ${tone} ${italic ? "italic !text-[24px]" : ""} ${enabled ? "cursor-pointer" : "cursor-default"}`}
+    >
+      {label}
+    </button>
   );
 }

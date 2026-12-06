@@ -93,7 +93,7 @@ describe("Reduce dimensions step", () => {
     await continueFromEda();
 
     expect(screen.getByText("models, components: none")).toBeInTheDocument();
-    expect(screen.queryByText("Reduce (optional)")).not.toBeInTheDocument();
+    expect(screen.queryByText("2b · Reduce")).not.toBeInTheDocument();
     expect(reduceCalls()).toEqual([]);
   });
 
@@ -102,7 +102,7 @@ describe("Reduce dimensions step", () => {
 
     expect(await button("Reduce to 2 components")).toHaveAttribute("aria-pressed", "false");
     expect(await button("Keep all 30 features")).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByText("Reduce (optional)")).toBeInTheDocument();
+    expect(screen.getByText("2b · Reduce")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
     expect(reduceCalls()).toEqual([true, false]);
     expect(server.applied).toBe(false);

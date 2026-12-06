@@ -15,8 +15,8 @@ export interface StepDefinition {
 
 export const STEPS: StepDefinition[] = [
   { id: "upload", label: "Upload" },
-  { id: "eda", label: "EDA" },
-  { id: "model-selection", label: "Model selection" },
+  { id: "eda", label: "Explore" },
+  { id: "model-selection", label: "Model" },
   { id: "training", label: "Training" },
   { id: "results", label: "Results" },
   { id: "predict", label: "Predict" },

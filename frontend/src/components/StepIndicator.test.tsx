@@ -8,9 +8,9 @@ describe("StepIndicator", () => {
   it("renders all seven steps", () => {
     render(<StepIndicator currentStep="upload" maxStepIndexReached={0} onNavigate={() => {}} />);
     expect(screen.getAllByRole("listitem")).toHaveLength(7);
-    for (const step of STEPS) {
-      expect(screen.getByText(step.label)).toBeInTheDocument();
-    }
+    STEPS.forEach((step, index) => {
+      expect(screen.getByText(`${index + 1} · ${step.label}`)).toBeInTheDocument();
+    });
   });
 
   it("marks the current step and only the current step", () => {
@@ -18,7 +18,7 @@ describe("StepIndicator", () => {
     const current = screen.getAllByRole("button", { current: "step" });
     expect(current).toHaveLength(1);
     // Training is the 4th step.
-    expect(current[0]).toHaveTextContent("4");
+    expect(current[0]).toHaveTextContent("4 · Training");
   });
 
   it("marks nothing current when no step is null (the Start screen)", () => {
@@ -36,17 +36,17 @@ describe("StepIndicator", () => {
       <StepIndicator currentStep="model-selection" maxStepIndexReached={3} onNavigate={onNavigate} />,
     );
 
-    await user.click(screen.getByRole("button", { name: "1" })); // completed (Upload)
+    await user.click(screen.getByRole("button", { name: "1 · Upload" })); // completed (Upload)
     expect(onNavigate).toHaveBeenCalledWith(0);
 
-    await user.click(screen.getByRole("button", { name: "4" })); // completed (Training)
+    await user.click(screen.getByRole("button", { name: "4 · Training" })); // completed (Training)
     expect(onNavigate).toHaveBeenCalledWith(3);
 
     onNavigate.mockClear();
-    await user.click(screen.getByRole("button", { name: "3" })); // current -- disabled, no-op
+    await user.click(screen.getByRole("button", { name: "3 · Model" })); // current -- disabled, no-op
     expect(onNavigate).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "5" })); // future -- disabled, no-op
+    await user.click(screen.getByRole("button", { name: "5 · Results" })); // future -- disabled, no-op
     expect(onNavigate).not.toHaveBeenCalled();
   });
 
@@ -55,5 +55,20 @@ describe("StepIndicator", () => {
     for (const button of screen.getAllByRole("button")) {
       expect(button).toBeDisabled();
     }
+  });
+});
+
+describe("StepIndicator step 2b", () => {
+  it("adds an eighth cell only when PCA is offered", () => {
+    const reduce = { reachable: true, onNavigate: () => {} };
+    const { rerender } = render(
+      <StepIndicator currentStep="eda" maxStepIndexReached={1} onNavigate={() => {}} />,
+    );
+    expect(screen.queryByText("2b · Reduce")).not.toBeInTheDocument();
+    rerender(
+      <StepIndicator currentStep="eda" maxStepIndexReached={1} onNavigate={() => {}} reduce={reduce} />,
+    );
+    expect(screen.getByText("2b · Reduce")).toBeInTheDocument();
+    expect(screen.getAllByRole("button")).toHaveLength(8);
   });
 });

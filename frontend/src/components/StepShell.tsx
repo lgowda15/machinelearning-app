@@ -3,7 +3,7 @@ import { DownloadReportButton } from "./DownloadReportButton";
 import { Logo } from "./Logo";
 import { StepIndicator } from "./StepIndicator";
 import type { CycleState } from "../lib/report/types";
-import type { View } from "../types/steps";
+import { STEPS, type View } from "../types/steps";
 
 interface StepShellProps {
   view: View;
@@ -20,11 +20,9 @@ interface StepShellProps {
 }
 
 /**
- * Persistent application shell -- a fixed three-row grid (header / main /
- * footer) filling the viewport. Only `main` can ever scroll, and it doesn't
- * on its own (`overflow-hidden`): each screen owns at most one internal
- * scroll region itself (CLAUDE.md's layout rule), so the page as a whole
- * never scrolls.
+ * The screen frame (DESIGN.md SS6): a fixed `h-dvh` column -- header, step
+ * bar, main, action bar. `main` never scrolls; each screen owns at most one
+ * bounded scroll region of its own, so the page as a whole never scrolls.
  */
 export function StepShell({
   view,
@@ -40,116 +38,70 @@ export function StepShell({
   reduceStep,
 }: StepShellProps) {
   const isStart = view === "start";
+  const stepIndex = STEPS.findIndex((s) => s.id === view);
+
+  const backLabel =
+    view === "reduce"
+      ? "Explore"
+      : view === "model-selection" && reduceStep
+        ? "Reduce"
+        : stepIndex > 0
+          ? STEPS[stepIndex - 1].label
+          : null;
 
   return (
-    <div className="grid h-dvh grid-rows-[auto_1fr_auto] bg-ground">
-      {/* Header */}
-      <header className="relative flex h-14 shrink-0 items-center border-b border-black/20 bg-navy-900 px-6">
-  {/* Centered step navigation */}
-  <div
-    className={
-      "absolute w-max max-w-[calc(100%-7rem)] " +
-      // The extra step needs the room left of the report button.
-      (reduceStep ? "left-6" : "left-1/2 -translate-x-1/2")
-    }
-  >
-    <StepIndicator
-      currentStep={isStart ? null : view}
-      maxStepIndexReached={isStart ? -1 : maxStepIndexReached}
-      onNavigate={onNavigateToStep}
-      reduce={reduceStep}
-    />
-  </div>
+    <div className="flex h-dvh flex-col gap-7 overflow-hidden bg-ground px-[72px] pt-12 pb-[52px] text-ink">
+      <header className="flex shrink-0 items-center justify-between">
+        <div className="flex items-center gap-6">
+          <Logo height={76} />
+          <span aria-hidden="true" className="h-12 w-px bg-rule" />
+          <span className="font-serif text-[32px] font-semibold">Ensemble</span>
+          {cycle.profile?.source && (
+            <span className="font-mono text-[24px] text-muted">· {cycle.profile.source}</span>
+          )}
+        </div>
 
-  {/* Download report and logo stay on the right */}
-  <div className="ml-auto flex items-center gap-4">
-    {!isStart && <DownloadReportButton cycle={cycle} />}
-    <Logo variant="mark" className="h-9 w-9" />
-  </div>
-</header>
+        {!isStart && (
+          <p className="flex items-baseline gap-3 text-[28px]">
+            <span>Step</span>
+            <span className="font-serif text-[72px] leading-none font-semibold text-accent">
+              {view === "reduce" ? "2b" : stepIndex + 1}
+            </span>
+            <span>{view === "reduce" ? "· optional" : `of ${STEPS.length}`}</span>
+          </p>
+        )}
+      </header>
 
-      {/* Main content -- fills the row between header and footer exactly;
-          it does not scroll itself, each screen does (or doesn't). */}
-      <main className="min-h-0 overflow-hidden px-6 py-4">
+      {!isStart && (
+        <StepIndicator
+          currentStep={view}
+          maxStepIndexReached={maxStepIndexReached}
+          onNavigate={onNavigateToStep}
+          reduce={reduceStep}
+        />
+      )}
+
+      <main className="min-h-0 flex-1 overflow-hidden">
         {isStart ? renderStart() : renderStep(view)}
       </main>
 
-      {/* Bottom navigation -- a real grid row now, not fixed/floating. */}
       {!isStart && (
-        <nav
-          className="
-            border-t
-            border-rule
-            bg-surface
-            px-6
-            py-3
-          "
-        >
-          <div className="flex items-center justify-between">
-            {/* Back */}
-            <button
-              type="button"
-              onClick={onBack}
-              disabled={!canGoBack}
-              className="
-                rounded-panel
-                border
-                border-rule
-                px-4
-                py-2
-                text-sm
-                text-ink
-                transition-all
-                duration-150
-                cursor-pointer
-                hover:bg-ground
-                hover:border-ink/30
-                active:scale-[0.98]
-                disabled:cursor-not-allowed
-                disabled:text-muted
-                disabled:opacity-50
-                disabled:hover:bg-transparent
-                disabled:hover:border-rule
-              "
-            >
-              Back
-            </button>
+        <nav className="flex shrink-0 items-center justify-between border-t border-rule pt-6">
+          <button
+            type="button"
+            aria-label="Back"
+            onClick={onBack}
+            disabled={!canGoBack}
+            className="text-[28px] text-ink disabled:text-muted"
+          >
+            ← Back{backLabel ? ` to ${backLabel}` : ""}
+          </button>
 
-            {/* Continue */}
-            <button
-              type="button"
-              onClick={onForward}
-              disabled={!canGoForward}
-              className={`
-                rounded-panel
-                border
-                px-5
-                py-2
-                text-sm
-                font-medium
-                transition-all
-                duration-150
-                ${
-                  canGoForward
-                    ? `
-                      cursor-pointer
-                      border-orange-700
-                      bg-orange-700
-                      text-white
-                      hover:opacity-90
-                      active:scale-[0.98]
-                    `
-                    : `
-                      cursor-not-allowed
-                      border-rule
-                      bg-ground
-                      text-muted
-                      opacity-60
-                    `
-                }
-              `}
-            >
-              Continue
+          <div className="flex items-center gap-5">
+            <DownloadReportButton cycle={cycle} />
+            <button type="button" onClick={onForward} disabled={!canGoForward} className="btn-primary">
+              <span>Continue</span>
+              <span aria-hidden="true">→</span>
             </button>
           </div>
         </nav>

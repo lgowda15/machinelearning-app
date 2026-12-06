@@ -2,22 +2,27 @@ import type { ReactNode } from "react";
 
 interface ScreenPanelProps {
   children: ReactNode;
+  // Optional margin column (380-480px): notes and key facts, set off by a
+  // hairline on its left edge (DESIGN.md SS6).
+  margin?: ReactNode;
 }
 
 /**
- * Shared outer panel for every step screen. Fills 100% of the shell's main
- * row (frontend.md's Layout section) -- no centred, width-capped card.
+ * Content area of a step screen, inside the shell's `main`. No card
+ * surface, border or shadow -- the paper is the surface.
  *
- * `overflow-y-auto` here is a whole-panel scroll fallback, not a deliberate
- * design choice: it's what keeps a screen usable before its own layout
- * gives it a more precise single scroll region (CLAUDE.md's layout rule).
- * Screens built after that migration manage their own scroll region instead
- * and should render inside a non-scrolling wrapper here, not this one.
+ * `overflow-y-auto` is a whole-area fallback for screens that haven't yet
+ * been given their one bounded scroll region (CLAUDE.md's layout rule).
  */
-export function ScreenPanel({ children }: ScreenPanelProps) {
+export function ScreenPanel({ children, margin }: ScreenPanelProps) {
   return (
-    <section className="flex h-full w-full flex-col overflow-y-auto rounded-panel border border-rule bg-surface px-8 py-6 text-ink shadow-sm">
-      {children}
+    <section className="flex h-full min-h-0 w-full text-ink">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">{children}</div>
+      {margin && (
+        <aside className="ml-10 flex min-h-0 w-[440px] shrink-0 flex-col gap-[22px] overflow-hidden border-l border-rule pl-10">
+          {margin}
+        </aside>
+      )}
     </section>
   );
 }
