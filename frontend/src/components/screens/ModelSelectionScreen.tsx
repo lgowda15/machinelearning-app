@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ModelCard } from "../ModelCard";
 import { ScreenHeader } from "../ScreenHeader";
 import { MarginLabel, ScreenPanel } from "../ScreenPanel";
-import { typeTextClass } from "../../lib/modelType";
+import { nameStatesType, typeTextClass } from "../../lib/modelType";
 import type { Compatibility } from "../../hooks/useModels";
 import type { components } from "../../types/api";
 
@@ -126,7 +126,7 @@ function ModelDetail({ model, selected }: { model: ModelSummary; selected: boole
     <div>
       <div className="font-serif text-[30px] leading-[1.15] font-medium">{model.model_name}</div>
       <div className="mt-1 flex items-baseline justify-between font-mono text-[24px]">
-        <span className={typeText}>{model.model_type}</span>
+        <span className={typeText}>{nameStatesType(model.model_name, model.model_type) ? "" : model.model_type}</span>
         <span className={selected ? "text-ink" : "text-muted"}>{selected ? "✓ selected" : "not selected"}</span>
       </div>
 

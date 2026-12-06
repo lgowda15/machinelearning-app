@@ -57,3 +57,15 @@ export function targetColorVarForDataType(dataType: string): string {
   if (dataType === "regression") return TYPE_COLOR_VAR.regressor;
   return "var(--color-ink)";
 }
+
+/** True when the model's name already says its type ("... Classifier"), so a
+ * second "classifier" beside it would only repeat it. */
+export function nameStatesType(name: string, modelType: string): boolean {
+  const word = modelType.split("_").pop() ?? modelType;
+  return name.toLowerCase().includes(word);
+}
+
+/** "Name" or "Name · type", never saying the type twice. */
+export function nameWithType(name: string, modelType: string): string {
+  return nameStatesType(name, modelType) ? name : `${name} · ${modelType}`;
+}

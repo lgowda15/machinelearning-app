@@ -123,35 +123,34 @@ function ColumnDetail({ column }: { column: ColumnSummary }) {
   const f = (v: number | null | undefined) => (v != null ? v.toFixed(3) : "—");
   const missing = `${column.missing_count} (${(column.missing_pct * 100).toFixed(0)}%)`;
 
-  const stats: [string, string, number][] =
+  const stats: [string, string][] =
     column.dtype === "numeric"
       ? [
-          ["Mean", f(column.mean), 1],
-          ["Std dev", f(column.std), 1],
-          ["Min", f(column.min), 1],
-          ["Max", f(column.max), 1],
-          ["Median", f(column.median), 1],
-          ["Missing", missing, 1],
+          ["Mean", f(column.mean)],
+          ["Std dev", f(column.std)],
+          ["Min", f(column.min)],
+          ["Max", f(column.max)],
+          ["Median", f(column.median)],
+          ["Missing", missing],
         ]
       : [
           [
             "Most common",
             column.top_value != null ? `${column.top_value} (${column.top_value_freq})` : "—",
-            2,
           ],
-          ["Unique", String(column.unique_count), 2],
-          ["Missing", missing, 2],
+          ["Unique", String(column.unique_count)],
+          ["Missing", missing],
         ];
 
   return (
     <div className="flex min-h-0 min-w-0 flex-col gap-[14px]">
       <h1 className="m-0 truncate font-serif text-[56px] leading-[1.1] font-semibold">{column.name}</h1>
       <Figure n={2} title={highlight?.title ?? "Distribution"} className="mt-0">
-        <DistributionChart column={column} className="h-[378px]" />
+        <DistributionChart column={column} className="h-[318px]" />
       </Figure>
-      <dl className="m-0 mt-auto grid grid-cols-6 gap-3 border-t border-rule pt-3.5">
-        {stats.map(([label, value, span]) => (
-          <div key={label} className="min-w-0" style={{ gridColumn: `span ${span}` }}>
+      <dl className="m-0 mt-auto grid grid-cols-3 gap-x-6 gap-y-3 border-t border-rule pt-3.5">
+        {stats.map(([label, value]) => (
+          <div key={label} className="min-w-0">
             <dt className="font-mono text-[24px] text-muted">{label}</dt>
             <dd className="m-0 truncate font-mono text-[40px] font-medium">{value}</dd>
           </div>

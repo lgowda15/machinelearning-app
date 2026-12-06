@@ -3,6 +3,7 @@ import { DotPlot, Marker, shapeForIndex, type DotPlotRow } from "../charts/DotPl
 import { dataColorForIndex } from "../charts/chartTheme";
 import { Figure } from "../charts/Figure";
 import { MarginNote, ScreenPanel } from "../ScreenPanel";
+import { axisFor } from "../charts/DotPlot";
 import { metricLabel, sortMetrics } from "../../lib/metricLabels";
 import { testRowCount } from "../../lib/testRows";
 import type { useComparison } from "../../hooks/useComparison";
@@ -78,8 +79,8 @@ export function CompareScreen({ trainingResults, comparisonState }: CompareScree
   const sharedAxisNote = (r: DotPlotRow[]) => {
     const vals = r.flatMap((row) => Object.values(row.values));
     if (vals.length > 0 && vals.every((v) => v >= 0 && v <= 1)) {
-      const lo = Math.min(...vals);
-      return `The axis in Fig. 5 starts near ${(Math.floor(lo * 50) / 50).toFixed(2)} to show the gaps; they are small.`;
+      const { lo } = axisFor(vals);
+      return `The axis in Fig. 5 starts at ${Number(lo.toFixed(4))} to show the gaps; they are small.`;
     }
     return "Each row has its own axis and none starts at zero, so gaps look larger than they are.";
   };

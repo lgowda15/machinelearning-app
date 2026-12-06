@@ -95,7 +95,6 @@ describe("ResultsScreen", () => {
     expect(screen.getByText("Predicted 0")).toBeInTheDocument();
     expect(screen.getByText("Actual 1")).toBeInTheDocument();
     expect(screen.getByText(/No test rows misclassified/)).toBeInTheDocument();
-    expect(screen.getByText("4 of 4 test samples correctly classified.")).toBeInTheDocument();
     expect(screen.queryByText("confusion_matrix")).not.toBeInTheDocument();
     expect(screen.getByText(/feature_0 carries the most weight/)).toBeInTheDocument();
   });

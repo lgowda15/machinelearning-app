@@ -1,7 +1,7 @@
 import { ScreenHeader } from "../ScreenHeader";
 import { ScreenPanel } from "../ScreenPanel";
 import { SplitSlider } from "../SplitSlider";
-import { typeBorderClass, typeTextClass } from "../../lib/modelType";
+import { typeBorderClass, nameStatesType, typeTextClass } from "../../lib/modelType";
 import type { useTraining } from "../../hooks/useTraining";
 import type { components } from "../../types/api";
 
@@ -77,36 +77,7 @@ export function TrainingScreen({
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-6">
         {/* Left: split configuration */}
         <div className="flex min-h-0 flex-col gap-4">
-          <section className="rounded-none border border-rule bg-ground p-5">
-            <div className="mb-4">
-              <h2 className="text-sm font-semibold text-ink">
-                Training configuration
-              </h2>
-
-              <p className="mt-1 text-xs text-muted">
-                Choose how much of the dataset should be reserved for
-                evaluation.
-              </p>
-            </div>
-
-            <div className="rounded-none border border-rule bg-surface p-4">
-              <SplitSlider
-                testSize={testSize}
-                onChange={onTestSizeChange}
-                disabled={loading}
-              />
-            </div>
-
-            <div className="mt-3 flex flex-wrap gap-2">
-              <span className="rounded-none bg-surface px-3 py-1.5 font-mono text-xs text-ink">
-                {(1 - testSize) * 100}% training
-              </span>
-
-              <span className="rounded-none bg-surface px-3 py-1.5 font-mono text-xs text-muted">
-                {testSize * 100}% testing
-              </span>
-            </div>
-          </section>
+          <SplitSlider testSize={testSize} onChange={onTestSizeChange} disabled={loading} />
 
           {error && (
             <div className="shrink-0 rounded-none border border-rule bg-ground px-4 py-3">
@@ -124,23 +95,9 @@ export function TrainingScreen({
         {/* Right: selected models + training status/action */}
         <div className="flex min-h-0 flex-col gap-4">
           <section className="flex min-h-0 flex-1 flex-col">
-            <div className="mb-3 flex shrink-0 items-end justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-semibold text-ink">
-                  Selected models
-                </h2>
-
-                <p className="mt-1 text-xs text-muted">
-                  {selectedModels.length} model
-                  {selectedModels.length === 1 ? "" : "s"} will be
-                  trained.
-                </p>
-              </div>
-
-              <span className="rounded-none bg-ground px-3 py-1.5 font-mono text-xs text-muted">
-                {selectedModels.length}
-              </span>
-            </div>
+            <h2 className="m-0 mb-3 shrink-0 text-sm font-semibold text-ink">
+              {selectedModels.length} model{selectedModels.length === 1 ? "" : "s"} will be trained
+            </h2>
 
             <div className="grid min-h-0 flex-1 auto-rows-min gap-3 overflow-y-auto sm:grid-cols-2">
               {selectedModels.map((model, index) => {
@@ -167,7 +124,7 @@ export function TrainingScreen({
           </section>
 
           {/* Training action */}
-          <section className="shrink-0 rounded-none border border-rule bg-surface p-5">
+          <section className="shrink-0 border-t border-rule pt-4">
             {!loading && !trainingComplete && (
               <>
                 <div className="flex flex-col gap-1">
@@ -226,10 +183,6 @@ export function TrainingScreen({
                     All selected models finished successfully.
                   </p>
                 </div>
-
-                <span className="shrink-0 rounded-none bg-ground px-3 py-1.5 font-mono text-xs text-signal">
-                  ✓ COMPLETE
-                </span>
               </div>
             )}
           </section>
@@ -260,8 +213,8 @@ function ModelTrainingCard({
       className={`
         rounded-none
         border
-        bg-surface
-        p-4
+        bg-ground
+        p-3
         transition-all
         duration-150
         ${
@@ -305,22 +258,11 @@ function ModelTrainingCard({
               {model.model_name}
             </h3>
 
-            <p
-              className={`
-                mt-1
-                font-mono
-                text-xs
-                uppercase
-                tracking-wide
-                ${
-                  isDone
-                    ? typeTextClass(model.model_type)
-                    : "text-muted"
-                }
-              `}
-            >
-              {model.model_type}
-            </p>
+            {!nameStatesType(model.model_name, model.model_type) && (
+              <p className={`m-0 font-mono text-xs ${isDone ? typeTextClass(model.model_type) : "text-muted"}`}>
+                {model.model_type}
+              </p>
+            )}
           </div>
         </div>
 

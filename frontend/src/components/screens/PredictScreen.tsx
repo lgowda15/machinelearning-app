@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Dropzone } from "../Dropzone";
 import { ScreenHeader } from "../ScreenHeader";
 import { ScreenPanel } from "../ScreenPanel";
+import { nameWithType } from "../../lib/modelType";
 import {
   buildSingleRowCsv,
   diffColumns,
@@ -84,10 +85,6 @@ export function PredictScreen({
   );
 
   const expectedColumns = featureColumns.map((column) => column.name);
-
-  const selectedModel = trainingResults.results.find(
-    (model) => model.model_key === modelKey,
-  );
 
   const switchMode = (next: PredictMode) => {
     setMode(next);
@@ -173,11 +170,9 @@ export function PredictScreen({
           <section className="shrink-0 rounded-none border border-rule bg-ground p-4">
             <div className="mb-2 flex items-baseline justify-between gap-3">
               <h2 className="text-sm font-semibold text-ink">Model</h2>
-              {selectedModel && (
-                <span className="font-mono text-xs uppercase tracking-wide text-muted">
-                  {selectedModel.model_type} · {selectedModel.n_features} features
-                </span>
-              )}
+              <span className="font-mono text-xs tracking-wide text-muted">
+                {featureColumns.length} input columns
+              </span>
             </div>
 
             <select
@@ -208,7 +203,7 @@ export function PredictScreen({
                   key={model.model_key}
                   value={model.model_key}
                 >
-                  {model.model_name} · {model.model_type}
+                  {nameWithType(model.model_name, model.model_type)}
                 </option>
               ))}
             </select>
@@ -322,10 +317,7 @@ export function PredictScreen({
             /* Manual mode */
             <div className="flex min-h-0 flex-1 flex-col gap-3">
               <div className="flex shrink-0 items-center justify-between gap-3">
-                <p className="text-xs text-muted">Provide one value for every feature.</p>
-                <span className="shrink-0 rounded-none bg-ground px-2.5 py-1 font-mono text-xs uppercase tracking-wide text-muted">
-                  {featureColumns.length} features
-                </span>
+                <p className="m-0 text-xs text-muted">Provide one value for every column.</p>
               </div>
 
               {/* Feature grid -- this screen's one scroll region */}
@@ -473,12 +465,7 @@ export function PredictScreen({
           {result ? (
             <PredictionTable result={result} />
           ) : (
-            <div className="flex flex-1 flex-col items-center justify-center rounded-none border border-rule bg-ground px-4 py-12 text-center">
-              <p className="text-sm font-medium text-ink">No prediction yet</p>
-              <p className="mt-2 max-w-xs text-xs text-muted">
-                Results appear here once you run a prediction.
-              </p>
-            </div>
+            <p className="m-0 text-muted">Results appear here once you run a prediction.</p>
           )}
         </div>
       </div>

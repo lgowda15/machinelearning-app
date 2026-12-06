@@ -78,6 +78,7 @@ export function UploadScreen({
           <div>
             <MarginLabel>Dataset</MarginLabel>
             <MarginFacts
+              stacked
               rows={[
                 ["Rows", profile.n_rows.toLocaleString()],
                 ["Columns", profile.n_columns.toString()],
@@ -143,7 +144,7 @@ export function UploadScreen({
                 type="button"
                 onClick={() => handleSample(sample.id)}
                 disabled={loading}
-                className="w-full shrink-0 border-b border-rule px-5 py-3 text-left last:border-b-0 hover:bg-surface-alt disabled:opacity-50"
+                className="w-full shrink-0 border-b border-rule px-5 py-2 text-left last:border-b-0 hover:bg-surface-alt disabled:opacity-50"
               >
                 <div className="flex items-baseline justify-between gap-4">
                   <span className="text-[28px] font-semibold">

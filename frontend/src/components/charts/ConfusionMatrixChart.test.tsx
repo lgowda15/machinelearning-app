@@ -15,10 +15,9 @@ describe("ConfusionMatrixChart", () => {
       />,
     );
     expect(screen.getAllByRole("cell", { name: "2" })).toHaveLength(3); // the three diagonal cells
-    expect(screen.getByText("6 of 6 test samples correctly classified.")).toBeInTheDocument();
   });
 
-  it("counts off-diagonal cells as incorrect in the caption", () => {
+  it("renders every cell of an uneven matrix", () => {
     render(
       <ConfusionMatrixChart
         confusionMatrix={[
@@ -28,6 +27,6 @@ describe("ConfusionMatrixChart", () => {
         labels={["a", "b"]}
       />,
     );
-    expect(screen.getByText("3 of 4 test samples correctly classified.")).toBeInTheDocument();
+    expect(screen.getAllByRole("cell", { name: "1" })).toHaveLength(2);
   });
 });

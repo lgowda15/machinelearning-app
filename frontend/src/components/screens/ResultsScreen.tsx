@@ -55,6 +55,7 @@ export function ResultsScreen({ results, pcaVarianceKept }: ResultsScreenProps) 
           <div>
             <MarginLabel>This run</MarginLabel>
             <MarginFacts
+              stacked
               rows={[
                 ["Model type", result.model_type],
                 ["Test split", nTest != null ? `${testPct}% · ${nTest} rows` : `${testPct}%`],

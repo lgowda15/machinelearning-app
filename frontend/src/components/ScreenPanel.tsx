@@ -38,7 +38,19 @@ export function MarginLabel({ children }: { children: ReactNode }) {
 }
 
 /** Key facts: muted label, mono value, right-aligned (DESIGN.md SS7). */
-export function MarginFacts({ rows }: { rows: [ReactNode, ReactNode][] }) {
+export function MarginFacts({ rows, stacked = false }: { rows: [ReactNode, ReactNode][]; stacked?: boolean }) {
+  if (stacked) {
+    return (
+      <dl className="m-0 flex flex-col gap-2.5">
+        {rows.map(([label, value], i) => (
+          <div key={i}>
+            <dt className="text-muted">{label}</dt>
+            <dd className="m-0 font-mono">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
   return (
     <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-2">
       {rows.map(([label, value], i) => (

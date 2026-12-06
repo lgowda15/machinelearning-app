@@ -11,8 +11,6 @@ interface ConfusionMatrixChartProps {
  * paper on dark ones. Axes are labelled "Actual ..." and "Predicted ...". */
 export function ConfusionMatrixChart({ confusionMatrix, labels }: ConfusionMatrixChartProps) {
   const n = confusionMatrix.length;
-  const total = confusionMatrix.reduce((sum, row) => sum + row.reduce((a, b) => a + b, 0), 0);
-  const correct = confusionMatrix.reduce((sum, row, i) => sum + (row[i] ?? 0), 0);
   const max = Math.max(...confusionMatrix.flat(), 1);
 
   // Cells shrink with the class count so the grid stays inside its figure.
@@ -68,9 +66,6 @@ export function ConfusionMatrixChart({ confusionMatrix, labels }: ConfusionMatri
           ))}
         </tbody>
       </table>
-      <p className="mt-2 text-[24px] text-muted">
-        {correct} of {total} test samples correctly classified.
-      </p>
     </div>
   );
 }

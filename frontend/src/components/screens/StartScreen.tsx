@@ -6,14 +6,14 @@ interface StartScreenProps {
 }
 
 const CONTENTS: [string, string, string][] = [
-  ["§1", "Upload", "Load a CSV or a sample dataset"],
-  ["§2", "Explore", "See every column's distribution"],
-  ["§2b", "Reduce", "Optional: PCA for wide datasets"],
-  ["§3", "Model", "Choose from 23 models"],
-  ["§4", "Train", "Train them on the same split"],
-  ["§5", "Results", "Metrics and charts per model"],
-  ["§6", "Predict", "Score new rows"],
-  ["§7", "Compare", "Put the models side by side"],
+  ["S1", "Upload", "Load a CSV or a sample dataset"],
+  ["S2", "Explore", "See every column's distribution"],
+  ["S2b", "Reduce", "Optional: PCA for wide datasets"],
+  ["S3", "Model", "Choose from 23 models"],
+  ["S4", "Train", "Train them on the same split"],
+  ["S5", "Results", "Metrics and charts per model"],
+  ["S6", "Predict", "Score new rows"],
+  ["SS7", "Compare", "Put the models side by side"],
 ];
 
 /** Title page (mockups/00-home.html): no step bar, no action bar. */
@@ -22,7 +22,7 @@ export function StartScreen({ onBegin, onCredits }: StartScreenProps) {
     <section className="grid h-[1080px] w-[1920px] grid-cols-[minmax(0,1fr)_760px] gap-24 bg-ground px-24 pt-24 pb-20 text-ink">
       <div className="flex flex-col gap-7">
         <Logo height={150} />
-        <div className="font-mono text-[24px] text-muted">Machine Learning (UM25MB653CA2) · Group 16</div>
+        <div className="font-mono text-[24px] text-muted">Machine Learning Research Project (UM25MB653CA2)</div>
         <h1 className="mt-6 mb-0 font-serif text-[168px] leading-none font-semibold">Ensemble</h1>
         <p className="m-0 font-serif text-[48px] leading-[1.2]">Twelve student-built models, one workflow.</p>
         <p className="m-0 max-w-[820px] text-[30px] leading-[1.45] text-muted">

@@ -1,4 +1,4 @@
-import { typeBorderClass, typeTextClass } from "../lib/modelType";
+import { nameStatesType, typeBorderClass, typeTextClass } from "../lib/modelType";
 import type { components } from "../types/api";
 
 type ModelSummary = components["schemas"]["ModelSummary"];
@@ -53,7 +53,9 @@ export function ModelCard({
     >
       <div className="min-w-0">
         <h3 className="m-0 text-[28px] leading-tight font-medium text-ink">{model.model_name}</h3>
-        <span className={`font-mono text-[24px] ${typeText}`}>{model.model_type}</span>
+        {!nameStatesType(model.model_name, model.model_type) && (
+          <span className={`font-mono text-[24px] ${typeText}`}>{model.model_type}</span>
+        )}
       </div>
       {selected && <span aria-hidden="true" className={`shrink-0 text-[28px] ${typeText}`}>✓</span>}
     </button>
