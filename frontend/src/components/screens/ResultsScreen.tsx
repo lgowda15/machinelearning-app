@@ -262,13 +262,20 @@ function typeFigure(result: TrainedModelResponse): { title: string; node: ReactN
 function fig4Options(result: TrainedModelResponse): Fig4Option[] {
   const options: Fig4Option[] = [];
 
+  // After PCA the model's "features" are principal components: name them so.
+  const featureName = (key: string) => {
+    const m = /^feature_(\d+)$/.exec(key);
+    return result.note && m ? `PC${Number(m[1]) + 1}` : key;
+  };
+
   if (result.feature_importance) {
-    const top = Object.entries(result.feature_importance).sort(([, a], [, b]) => b - a)[0];
+    const named = Object.fromEntries(Object.entries(result.feature_importance).map(([k, v]) => [featureName(k), v]));
+    const top = Object.entries(named).sort(([, a], [, b]) => b - a)[0];
     options.push({
       id: "importance",
       label: "Feature importance",
       title: top ? `${top[0]} carries the most weight` : "Feature importance",
-      node: <FeatureImportanceChart featureImportance={result.feature_importance} className="h-[340px]" />,
+      node: <FeatureImportanceChart featureImportance={named} className="h-[340px]" />,
     });
   }
 
@@ -291,7 +298,7 @@ function fig4Options(result: TrainedModelResponse): Fig4Option[] {
         node: (
           <ShapValuesChart
             shapValues={data.shap_values as ShapValues}
-            featureNames={Array.from({ length: result.n_features }, (_, i) => `feature_${i}`)}
+            featureNames={Array.from({ length: result.n_features }, (_, i) => featureName(`feature_${i}`))}
             classLabels={(m.labels as string[] | undefined) ?? []}
             className="h-[340px]"
           />

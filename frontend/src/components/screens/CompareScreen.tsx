@@ -75,6 +75,15 @@ export function CompareScreen({ trainingResults, comparisonState }: CompareScree
     ? `All ${word(k)} score between ${Math.min(...allValues).toFixed(2)} and ${Math.max(...allValues).toFixed(2)} on every metric`
     : "Each metric on its own axis, models in the order you picked them";
 
+  const sharedAxisNote = (r: DotPlotRow[]) => {
+    const vals = r.flatMap((row) => Object.values(row.values));
+    if (vals.length > 0 && vals.every((v) => v >= 0 && v <= 1)) {
+      const lo = Math.min(...vals);
+      return `The axis in Fig. 5 starts near ${(Math.floor(lo * 50) / 50).toFixed(2)} to show the gaps; they are small.`;
+    }
+    return "Each row has its own axis and none starts at zero, so gaps look larger than they are.";
+  };
+
   const rowsPerTest = nTest ? Math.round(0.01 * nTest) : null;
 
   return (
@@ -94,7 +103,7 @@ export function CompareScreen({ trainingResults, comparisonState }: CompareScree
               {baseType === "classifier" && nTest
                 ? `A difference of 0.01 here is about ${rowsPerTest && rowsPerTest > 1 ? `${rowsPerTest} test rows` : "one test row"}. `
                 : ""}
-              Each row has its own axis and none starts at zero, so gaps look larger than they are.
+              {sharedAxisNote(rows)}
             </MarginNote>
           </div>
         </>

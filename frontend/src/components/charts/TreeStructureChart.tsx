@@ -62,7 +62,7 @@ function NodeSubtree({
         <div className="flex flex-col gap-3 border-l border-rule pl-4">
           {children.map((child) => (
             <div key={child.id} className="flex flex-col items-start gap-1">
-              <span className="rounded-panel bg-surface-alt px-1.5 py-0.5 font-mono text-xs text-muted">
+              <span className="rounded-none bg-surface-alt px-1.5 py-0.5 font-mono text-xs text-muted">
                 {edgeLabelByTarget.get(child.id) ?? ""}
               </span>
               <NodeSubtree node={child} nodesById={nodesById} edgeLabelByTarget={edgeLabelByTarget} />
@@ -80,7 +80,7 @@ function NodeCard({ node }: { node: TreeNode }) {
   return (
     <div
       className={
-        "w-72 shrink-0 rounded-panel border p-2 text-xs " +
+        "w-72 shrink-0 rounded-none border p-2 text-xs " +
         (node.is_leaf ? "border-accent bg-surface" : "border-rule bg-surface-alt")
       }
     >

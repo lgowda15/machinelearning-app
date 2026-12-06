@@ -78,39 +78,69 @@ const fmtTick = (v: number) => Number(v.toPrecision(4)).toString();
 
 /**
  * Compare's dot plot (DESIGN.md SS8): one row per metric, one marker per
- * model, each model its own colour and shape. Every row has its own axis, so
- * metrics on different scales (R-squared, MAE, RMSE) read on their own terms;
- * axes need not start at zero. Models stay in the order given. Exact values
- * show on hover and focus.
+ * model, each model its own colour and shape. Metrics that all live in [0, 1]
+ * (accuracy, precision, ...) share one axis, as in the mockup; as soon as
+ * metrics are on different scales (R-squared, MAE, RMSE) every row gets its
+ * own axis. Axes need not start at zero. Models stay in the order given.
+ * Exact values show on hover and focus.
  */
 export function DotPlot({ models, rows, label }: DotPlotProps) {
   const [hover, setHover] = useState<{ model: DotPlotModel; metric: string; value: number; x: number; y: number } | null>(null);
-  const rowH = Math.min(104, Math.floor(470 / Math.max(rows.length, 1)));
-  const height = rowH * rows.length;
+
+  const allValues = rows.flatMap((r) => models.map((m) => r.values[m.key]));
+  const shared = allValues.every((v) => v >= 0 && v <= 1);
+  const sharedAxis = shared ? axisFor(allValues) : null;
+  const footer = shared ? 46 : 0;
+  const rowH = shared ? Math.min(104, Math.floor((470 - footer) / Math.max(rows.length, 1))) : Math.min(104, Math.floor(470 / Math.max(rows.length, 1)));
+  const height = rowH * rows.length + footer;
 
   return (
     <div className="relative" style={{ height }}>
       <svg viewBox={`0 0 ${WIDTH} ${height}`} width="100%" height={height} role="img" aria-label={label} className="block">
-        {rows.map((row, ri) => {
-          const vals = models.map((m) => row.values[m.key]);
-          const { lo, hi, ticks } = axisFor(vals);
-          const px = (v: number) => PLOT_L + ((v - lo) / (hi - lo)) * (PLOT_R - PLOT_L);
-          const lineY = ri * rowH + rowH * 0.36;
-          const tickY = ri * rowH + rowH * 0.36 + 30;
-          return (
-            <g key={row.metric}>
-              <text x={0} y={lineY + 8} fontFamily="var(--font-mono)" fontSize={24} fill="var(--color-ink)">
-                {row.metric}
-              </text>
-              <line x1={PLOT_L} x2={PLOT_R} y1={lineY} y2={lineY} stroke="var(--color-rule)" strokeWidth={1} />
-              {ticks.map((t) => (
+        {sharedAxis && (
+          <g>
+            {sharedAxis.ticks.map((t) => {
+              const x = PLOT_L + ((t - sharedAxis.lo) / (sharedAxis.hi - sharedAxis.lo)) * (PLOT_R - PLOT_L);
+              return (
                 <g key={t}>
-                  <line x1={px(t)} x2={px(t)} y1={lineY - 8} y2={lineY + 8} stroke="var(--color-rule)" strokeWidth={1} />
-                  <text x={px(t)} y={tickY + 8} textAnchor="middle" fontFamily="var(--font-mono)" fontSize={24} fill="var(--color-muted)">
+                  <line x1={x} x2={x} y1={0} y2={rowH * rows.length} stroke="var(--color-rule)" strokeWidth={1} />
+                  <text x={x} y={rowH * rows.length + 34} textAnchor="middle" fontFamily="var(--font-mono)" fontSize={24} fill="var(--color-muted)">
                     {fmtTick(t)}
                   </text>
                 </g>
-              ))}
+              );
+            })}
+          </g>
+        )}
+        {rows.map((row, ri) => {
+          const vals = models.map((m) => row.values[m.key]);
+          const { lo, hi, ticks } = sharedAxis ?? axisFor(vals);
+          const px = (v: number) => PLOT_L + ((v - lo) / (hi - lo)) * (PLOT_R - PLOT_L);
+          const lineY = shared ? ri * rowH + rowH / 2 : ri * rowH + rowH * 0.36;
+          const tickY = lineY + 30;
+          return (
+            <g key={row.metric}>
+              <text x={0} y={lineY + 8} fontFamily="var(--font-sans)" fontSize={24} fill={shared ? "var(--color-muted)" : "var(--color-ink)"}>
+                {row.metric}
+              </text>
+              <line
+                x1={PLOT_L}
+                x2={PLOT_R}
+                y1={lineY}
+                y2={lineY}
+                stroke="var(--color-rule)"
+                strokeWidth={1}
+                strokeDasharray={shared ? "1 5" : undefined}
+              />
+              {!shared &&
+                ticks.map((t) => (
+                  <g key={t}>
+                    <line x1={px(t)} x2={px(t)} y1={lineY - 8} y2={lineY + 8} stroke="var(--color-rule)" strokeWidth={1} />
+                    <text x={px(t)} y={tickY + 8} textAnchor="middle" fontFamily="var(--font-mono)" fontSize={24} fill="var(--color-muted)">
+                      {fmtTick(t)}
+                    </text>
+                  </g>
+                ))}
               {models.map((m, mi) => (
                 <g
                   key={m.key}

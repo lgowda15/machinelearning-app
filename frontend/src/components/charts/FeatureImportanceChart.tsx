@@ -58,6 +58,7 @@ export function FeatureImportanceChart({
           <LabelList
             dataKey="importance"
             position="right"
+            offset={10}
             formatter={(v) => Number(v).toFixed(2)}
             style={tick}
           />

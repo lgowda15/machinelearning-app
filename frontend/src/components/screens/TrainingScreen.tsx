@@ -77,7 +77,7 @@ export function TrainingScreen({
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-6">
         {/* Left: split configuration */}
         <div className="flex min-h-0 flex-col gap-4">
-          <section className="rounded-panel border border-rule bg-ground p-5">
+          <section className="rounded-none border border-rule bg-ground p-5">
             <div className="mb-4">
               <h2 className="text-sm font-semibold text-ink">
                 Training configuration
@@ -89,7 +89,7 @@ export function TrainingScreen({
               </p>
             </div>
 
-            <div className="rounded-panel border border-rule bg-surface p-4">
+            <div className="rounded-none border border-rule bg-surface p-4">
               <SplitSlider
                 testSize={testSize}
                 onChange={onTestSizeChange}
@@ -109,7 +109,7 @@ export function TrainingScreen({
           </section>
 
           {error && (
-            <div className="shrink-0 rounded-panel border border-rule bg-ground px-4 py-3">
+            <div className="shrink-0 rounded-none border border-rule bg-ground px-4 py-3">
               <p className="text-sm font-medium text-ink">
                 Training failed
               </p>
@@ -167,7 +167,7 @@ export function TrainingScreen({
           </section>
 
           {/* Training action */}
-          <section className="shrink-0 rounded-panel border border-rule bg-surface p-5">
+          <section className="shrink-0 rounded-none border border-rule bg-surface p-5">
             {!loading && !trainingComplete && (
               <>
                 <div className="flex flex-col gap-1">
@@ -258,7 +258,7 @@ function ModelTrainingCard({
   return (
     <div
       className={`
-        rounded-panel
+        rounded-none
         border
         bg-surface
         p-4
@@ -284,7 +284,7 @@ function ModelTrainingCard({
               shrink-0
               items-center
               justify-center
-              rounded-panel
+              rounded-none
               border
               font-mono
               text-xs

@@ -40,11 +40,11 @@ export function MarginLabel({ children }: { children: ReactNode }) {
 /** Key facts: muted label, mono value, right-aligned (DESIGN.md SS7). */
 export function MarginFacts({ rows }: { rows: [ReactNode, ReactNode][] }) {
   return (
-    <dl className="m-0 grid grid-cols-[auto_auto] gap-x-5 gap-y-2">
+    <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-2">
       {rows.map(([label, value], i) => (
         <div key={i} className="contents">
           <dt className="flex items-center text-muted">{label}</dt>
-          <dd className="m-0 text-right font-mono">{value}</dd>
+          <dd className="m-0 break-words text-right font-mono">{value}</dd>
         </div>
       ))}
     </dl>

@@ -35,7 +35,7 @@ export function ConfusionMatrixChart({ confusionMatrix, labels }: ConfusionMatri
           <tr>
             <td />
             {labels.map((label) => (
-              <th key={label} scope="col" className="truncate font-normal text-muted">
+              <th key={label} scope="col" className="font-normal leading-tight text-muted">
                 Predicted {label}
               </th>
             ))}
