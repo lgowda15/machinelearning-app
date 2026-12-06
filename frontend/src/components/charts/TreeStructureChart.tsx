@@ -26,15 +26,15 @@ export function TreeStructureChart({ data }: TreeStructureChartProps) {
   const root = nodesById.get(data.root_id);
 
   if (!root) {
-    return <p className="text-sm text-muted">Tree structure has no root node.</p>;
+    return <p className="text-[24px] text-muted">Tree structure has no root node.</p>;
   }
 
   return (
     <div>
-      <div className="overflow-x-auto rounded-panel border border-rule bg-surface p-4">
+      <div className="overflow-x-auto border border-rule p-4">
         <NodeSubtree node={root} nodesById={nodesById} edgeLabelByTarget={edgeLabelByTarget} />
       </div>
-      <p className="mt-1 font-mono text-xs text-muted">
+      <p className="mt-1 text-[24px] text-muted">
         {data.algorithm}: {data.n_nodes} nodes, {data.n_leaves} leaves, depth {data.max_depth_reached},{" "}
         {data.impurity_measure} impurity.
       </p>
@@ -62,7 +62,7 @@ function NodeSubtree({
         <div className="flex flex-col gap-3 border-l border-rule pl-4">
           {children.map((child) => (
             <div key={child.id} className="flex flex-col items-start gap-1">
-              <span className="rounded-panel bg-surface-alt px-1.5 py-0.5 font-mono text-[10px] text-muted">
+              <span className="rounded-none bg-surface-alt px-1.5 py-0.5 font-mono text-xs text-muted">
                 {edgeLabelByTarget.get(child.id) ?? ""}
               </span>
               <NodeSubtree node={child} nodesById={nodesById} edgeLabelByTarget={edgeLabelByTarget} />
@@ -80,12 +80,12 @@ function NodeCard({ node }: { node: TreeNode }) {
   return (
     <div
       className={
-        "w-44 shrink-0 rounded-panel border p-2 text-xs " +
-        (node.is_leaf ? "border-type-classifier bg-surface" : "border-rule bg-surface-alt")
+        "w-72 shrink-0 rounded-none border p-2 text-xs " +
+        (node.is_leaf ? "border-accent bg-surface" : "border-rule bg-surface-alt")
       }
     >
       {node.is_leaf ? (
-        <p className="font-medium text-type-classifier">class {String(node.predicted_class)}</p>
+        <p className="font-medium text-accent">class {String(node.predicted_class)}</p>
       ) : (
         <p className="break-words font-mono text-ink">{node.split?.condition}</p>
       )}

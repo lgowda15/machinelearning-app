@@ -3,7 +3,9 @@
 POST /api/training/train                       -- train selected models,
                                                     synchronous, returns metrics
 GET  /api/training/{training_id}/results        -- retrieve a past training run
+GET  /api/training/{training_id}/test-row       -- one real test-split row (Predict demo)
 """
+import json
 from typing import Any
 
 from fastapi import APIRouter
@@ -18,6 +20,7 @@ from app.core.training_store import TrainedModelResult
 from app.schemas.errors import ErrorResponse
 from app.schemas.training import (
     ModelTrainSpec,
+    TestRowResponse,
     TrainedModelResponse,
     TrainRequest,
     TrainResponse,
@@ -173,6 +176,7 @@ def train(request: TrainRequest) -> TrainResponse:
         test_size=request.test_size,
         fitted=split.fitted,
         results=results,
+        test_rows=split.X_test_raw,
     )
 
     return TrainResponse(
@@ -192,3 +196,20 @@ def get_results(training_id: str) -> TrainResponse:
         test_size=record.test_size,
         results=[_to_response(r) for r in record.results],
     )
+
+
+@router.get("/{training_id}/test-row", response_model=TestRowResponse)
+def get_test_row(training_id: str, index: int = 0) -> TestRowResponse:
+    """One real, untransformed row from this run's test split, keyed by the
+    original feature columns, so a user can try Predict without typing every
+    value. `index` wraps around the test split."""
+    record = training_store.get_training(training_id)
+    rows = record.test_rows
+    if rows is None or len(rows) == 0:
+        raise NotFoundError(
+            f"Training run '{training_id}' has no test rows to show.",
+            details={"training_id": training_id},
+        )
+    position = index % len(rows)
+    values = json.loads(rows.iloc[position].to_json())
+    return TestRowResponse(index=position, n_test_rows=len(rows), values=values)

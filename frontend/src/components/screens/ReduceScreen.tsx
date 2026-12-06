@@ -1,20 +1,20 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 import { CumulativeVarianceChart } from "../charts/CumulativeVarianceChart";
-import { ScreenHeader } from "../ScreenHeader";
-import { ScreenPanel } from "../ScreenPanel";
+import { Figure } from "../charts/Figure";
+import { MarginLabel, MarginNote, ScreenPanel } from "../ScreenPanel";
 import type { useDimensionReduction } from "../../hooks/useDimensionReduction";
 import type { DataProfileResponse } from "../../hooks/useDataset";
 
 interface ReduceScreenProps {
   profile: DataProfileResponse;
   reduction: ReturnType<typeof useDimensionReduction>;
-  onChoose: (apply: boolean) => void;
 }
 
-/** Optional step between EDA and Model selection, no scroll. Both choices
- * carry identical visual weight -- neither is suggested. */
-export function ReduceScreen({ profile, reduction, onChoose }: ReduceScreenProps) {
-  const { dataId, preview, choice, loading, error, load } = reduction;
+/** Step 2b (mockups/02b-reduce.html), optional. The choice itself is made
+ * with the action bar's two buttons, which carry identical weight in meaning:
+ * neither is suggested. The big numbers live in the margin. */
+export function ReduceScreen({ profile, reduction }: ReduceScreenProps) {
+  const { dataId, preview, error, load } = reduction;
 
   useEffect(() => {
     load(profile.data_id);
@@ -22,91 +22,64 @@ export function ReduceScreen({ profile, reduction, onChoose }: ReduceScreenProps
 
   const current = dataId === profile.data_id ? preview : null;
   const nFeatures = profile.n_model_features;
+  const kept = current ? current.cumulativeExplainedVariance[current.nComponents - 1] : null;
 
   return (
-    <ScreenPanel>
-      <ScreenHeader
-        title="Reduce dimensions?"
-        description="Optional. Principal component analysis (PCA) replaces the features with components."
-      />
+    <ScreenPanel
+      marginWidth={480}
+      margin={
+        <>
+          <div>
+            <MarginLabel>Before → after</MarginLabel>
+            <div className="font-serif text-[104px] leading-[1.1] font-medium whitespace-nowrap">
+              {nFeatures} → {current?.nComponents ?? "…"}
+            </div>
+            <div>features → components</div>
+          </div>
+          <div>
+            <div className="font-serif text-[128px] leading-[1.1] font-medium whitespace-nowrap">
+              {kept != null ? `${(kept * 100).toFixed(1)}%` : "…"}
+            </div>
+            <div>of the variance kept</div>
+          </div>
+          <div>
+            <i>What PCA does:</i> merges correlated features into fewer axes.
+          </div>
+          <div>
+            <MarginNote>
+              Fitted on all {profile.n_rows.toLocaleString()} rows; reused for predictions. Method: Group 15's PCA.
+            </MarginNote>
+          </div>
+        </>
+      }
+    >
+      <h1 className="m-0 font-serif text-[68px] leading-[1.1] font-semibold">Reduce dimensions?</h1>
 
-      <dl className="mb-3 grid shrink-0 grid-cols-3 gap-3">
-        <Stat label="Original columns (excl. target)" value={profile.n_original_columns} />
-        <Stat label="Model features (after encoding)" value={nFeatures} />
-        <Stat label="Components for 95% variance" value={current?.nComponents} />
-      </dl>
-
-      <div className="min-h-0 flex-1 rounded-panel border border-rule bg-surface p-3">
-        {current ? (
+      {current ? (
+        <Figure
+          n={1}
+          title="Explained variance by component"
+          className="flex-1"
+          caption="Bars: variance per component. Line: running total. Dashed: the 95% target."
+        >
           <CumulativeVarianceChart
+            className="h-[440px]"
             explainedVarianceRatio={current.explainedVarianceRatio}
             cumulativeExplainedVariance={current.cumulativeExplainedVariance}
           />
-        ) : (
-          !error && <p className="text-sm text-muted">Calculating explained variance…</p>
-        )}
-      </div>
+        </Figure>
+      ) : (
+        !error && <p className="text-[28px] text-muted">Calculating explained variance…</p>
+      )}
 
       {error && (
-        <div
-          role="alert"
-          className="mt-3 flex shrink-0 items-center justify-between gap-3 rounded-panel border border-rule bg-ground px-4 py-2"
-        >
-          <p className="text-sm text-ink">Dimension reduction request failed: {error.message}</p>
-          <button
-            type="button"
-            onClick={() => load(profile.data_id)}
-            className="cursor-pointer rounded-panel border border-rule px-3 py-1 text-sm text-ink"
-          >
+        <div role="alert" className="flex items-center justify-between gap-4 border border-rule border-l-4 border-l-accent bg-surface-alt px-6 py-3">
+          <p className="m-0 text-[28px]">Dimension reduction request failed: {error.message}</p>
+          <button type="button" onClick={() => load(profile.data_id)} className="btn-secondary !px-6 !py-2">
             Retry
           </button>
         </div>
       )}
-
-      {current && (
-        <div className="mt-3 flex shrink-0 justify-center gap-4">
-          <ChoiceButton selected={choice === true} disabled={loading} onClick={() => onChoose(true)}>
-            Reduce to {current.nComponents} components
-          </ChoiceButton>
-          <ChoiceButton selected={choice === false} disabled={loading} onClick={() => onChoose(false)}>
-            Keep all {nFeatures} features
-          </ChoiceButton>
-        </div>
-      )}
     </ScreenPanel>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: number | null | undefined }) {
-  return (
-    <div className="rounded-panel border border-rule bg-ground px-3 py-2">
-      <dt className="text-xs uppercase tracking-wide text-muted">{label}</dt>
-      <dd className="font-mono text-2xl text-ink">{value ?? "—"}</dd>
-    </div>
-  );
-}
-
-function ChoiceButton({
-  selected,
-  disabled,
-  onClick,
-  children,
-}: {
-  selected: boolean;
-  disabled: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      disabled={disabled}
-      onClick={onClick}
-      className={`min-w-64 cursor-pointer rounded-panel border border-orange-700 bg-orange-700 px-5 py-2.5 text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 ${selected ? "ring-2 ring-signal ring-offset-2" : ""}`}
-    >
-      {selected && <span aria-hidden="true">✓ </span>}
-      {children}
-    </button>
   );
 }

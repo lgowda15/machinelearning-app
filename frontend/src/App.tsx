@@ -7,6 +7,7 @@ import { ModelSelectionScreen } from "./components/screens/ModelSelectionScreen"
 import { PredictScreen } from "./components/screens/PredictScreen";
 import { ReduceScreen } from "./components/screens/ReduceScreen";
 import { ResultsScreen } from "./components/screens/ResultsScreen";
+import { CreditsScreen } from "./components/screens/CreditsScreen";
 import { StartScreen } from "./components/screens/StartScreen";
 import { TrainingScreen } from "./components/screens/TrainingScreen";
 import { UploadScreen } from "./components/screens/UploadScreen";
@@ -17,6 +18,7 @@ import { usePrediction } from "./hooks/usePrediction";
 import { useTraining } from "./hooks/useTraining";
 import type { DataProfileResponse } from "./hooks/useDataset";
 import type { CycleState } from "./lib/report/types";
+import type { FrameAction } from "./components/StepShell";
 import { STEPS, type StepId, type View } from "./types/steps";
 
 const DEFAULT_TEST_SIZE = 0.2;
@@ -26,7 +28,7 @@ const MODEL_SELECTION_INDEX = STEPS.findIndex((s) => s.id === "model-selection")
 function NoDatasetNotice() {
   return (
     <ScreenPanel>
-      <p className="text-sm text-muted">
+      <p className="text-[28px] text-muted">
         Upload a dataset or load a sample first.
       </p>
     </ScreenPanel>
@@ -70,7 +72,7 @@ function App() {
     resetPrediction();
   }, [resetTraining, resetComparison, resetPrediction]);
 
-  // -1 for the views outside STEPS ("start" and "reduce").
+  // -1 for the views outside STEPS ("start", "credits" and "reduce").
   const currentStepIndex = STEPS.findIndex((s) => s.id === view);
 
   const pcaOffered = profile?.pca_offered === true;
@@ -143,7 +145,7 @@ function App() {
     training: trainingState.results !== null,
   };
 
-  const currentStep = view === "start" || view === "reduce" ? null : view;
+  const currentStep = view === "start" || view === "credits" || view === "reduce" ? null : view;
 
   const currentComplete = currentStep
     ? (isStepComplete[currentStep] ?? true)
@@ -170,6 +172,15 @@ function App() {
     else goToStepIndex(Math.min(STEPS.length - 1, currentStepIndex + 1));
   };
 
+  const startNewRun = () => {
+    resetCycle();
+    resetReduction();
+    setProfile(null);
+    setSelectedModelKeys([]);
+    setMaxStepIndexReached(-1);
+    setView("upload");
+  };
+
   // Assembled fresh each render from state already resident here -- no new
   // fetch layer needed (docs/plans/pdf-report.md's CycleState). Comparison's
   // selected keys and metrics table are derived later, inside
@@ -194,36 +205,58 @@ function App() {
         : null,
   };
 
-  /*
-   * START SCREEN
-   *
-   * Render it outside StepShell completely.
-   * This guarantees there is NO top bar or bottom navigation.
-   */
+  /* Start and Credits fill the stage on their own: no step bar, no action bar. */
   if (view === "start") {
-    return (
-      <StartScreen
-        onBegin={() => {
-          goToStepIndex(0);
-        }}
-      />
-    );
+    return <StartScreen onBegin={() => goToStepIndex(0)} onCredits={() => setView("credits")} />;
   }
 
-  /*
-   * WORKFLOW
-   *
-   * StepShell is only rendered after Begin is clicked.
-   */
+  if (view === "credits") {
+    return <CreditsScreen onBack={() => setView("start")} />;
+  }
+
+  const nextName: Partial<Record<StepId, string>> = {
+    upload: "Explore",
+    eda: pcaOffered ? "Reduce dimensions" : "Model",
+    "model-selection": "Train",
+    training: "Results",
+  };
+
+  const primary: FrameAction =
+    view === "reduce"
+      ? {
+          label: "Reduce",
+          onClick: () => void handleChooseReduction(true),
+          disabled: reduction.loading || !reduction.preview,
+        }
+      : view === "results"
+        ? { label: "Predict on new data →", onClick: goForward, disabled: !canGoForward }
+        : view === "compare"
+          ? { label: "Start a new run", onClick: startNewRun }
+          : {
+              label: `Next: ${nextName[view as StepId] ?? STEPS[Math.min(STEPS.length - 1, currentStepIndex + 1)].label} →`,
+              onClick: goForward,
+              disabled: !canGoForward,
+            };
+
+  const secondary: FrameAction | null =
+    view === "reduce"
+      ? {
+          label: "Keep all features",
+          onClick: () => void handleChooseReduction(false),
+          disabled: reduction.loading || !reduction.preview,
+        }
+      : null;
+
   return (
     <StepShell
       view={view}
       maxStepIndexReached={maxStepIndexReached}
       onNavigateToStep={goToStepIndex}
       canGoBack={canGoBack}
-      canGoForward={canGoForward}
       onBack={goBack}
-      onForward={goForward}
+      primary={primary}
+      secondary={secondary}
+      showReport={view === "results" || view === "compare"}
       reduceStep={
         pcaOffered
           ? {
@@ -232,7 +265,6 @@ function App() {
             }
           : undefined
       }
-      renderStart={() => null}
       cycle={cycle}
       renderStep={(step) => {
         switch (step) {
@@ -258,7 +290,6 @@ function App() {
               <ReduceScreen
                 profile={profile}
                 reduction={reduction}
-                onChoose={handleChooseReduction}
               />
             ) : (
               <NoDatasetNotice />
@@ -295,7 +326,10 @@ function App() {
 
           case "results":
             return profile ? (
-              <ResultsScreen results={trainingState.results} />
+              <ResultsScreen
+                results={trainingState.results}
+                pcaVarianceKept={cycle.profile?.retained_variance ?? null}
+              />
             ) : (
               <NoDatasetNotice />
             );

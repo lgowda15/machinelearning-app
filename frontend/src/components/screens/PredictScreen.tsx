@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Dropzone } from "../Dropzone";
 import { ScreenHeader } from "../ScreenHeader";
 import { ScreenPanel } from "../ScreenPanel";
+import { apiClient } from "../../api/client";
+import { describeApiError } from "../../api/errors";
+import { nameWithType } from "../../lib/modelType";
 import {
   buildSingleRowCsv,
   diffColumns,
@@ -59,11 +62,16 @@ export function PredictScreen({
 
   const [manualMissing, setManualMissing] = useState<string[]>([]);
 
+  // "Fill with a test row": each click loads the next real row of the test split.
+  const [testRowIndex, setTestRowIndex] = useState(0);
+  const [fillLoading, setFillLoading] = useState(false);
+  const [fillError, setFillError] = useState<string | null>(null);
+
   if (!trainingResults || trainingResults.results.length === 0) {
     return (
       <ScreenPanel>
         <div className="flex flex-col items-center justify-center py-12 text-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-ground text-muted">
+          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-none bg-ground text-muted">
             —
           </div>
 
@@ -84,10 +92,6 @@ export function PredictScreen({
   );
 
   const expectedColumns = featureColumns.map((column) => column.name);
-
-  const selectedModel = trainingResults.results.find(
-    (model) => model.model_key === modelKey,
-  );
 
   const switchMode = (next: PredictMode) => {
     setMode(next);
@@ -123,6 +127,28 @@ export function PredictScreen({
     setManualMissing((prev) =>
       prev.filter((n) => n !== name),
     );
+  };
+
+  const handleFillTestRow = async () => {
+    if (!trainingResults) return;
+    setFillLoading(true);
+    setFillError(null);
+    const { data, error: fetchError } = await apiClient.GET("/api/training/{training_id}/test-row", {
+      params: { path: { training_id: trainingResults.training_id }, query: { index: testRowIndex } },
+    });
+    setFillLoading(false);
+    if (fetchError || !data) {
+      setFillError(fetchError ? describeApiError(fetchError) : "No test row came back.");
+      return;
+    }
+    const filled: Record<string, string> = {};
+    for (const [name, value] of Object.entries(data.values)) {
+      filled[name] = value == null ? "" : String(value);
+    }
+    setManualValues(filled);
+    setManualMissing([]);
+    setTestRowIndex(data.index + 1);
+    reset();
   };
 
   const handlePredictManual = () => {
@@ -164,23 +190,18 @@ export function PredictScreen({
 
   return (
     <ScreenPanel>
-      <ScreenHeader
-        title="Predict on new data"
-        description="Run a trained model on new data. Upload a CSV with the same feature columns as your training data, or enter one row manually."
-      />
+      <ScreenHeader title="Predict on new data" />
 
       <div className="grid min-h-0 flex-1 grid-cols-2 gap-6">
         {/* Left: model picker + input form */}
         <div className="flex min-h-0 flex-col gap-4">
           {/* Model selection */}
-          <section className="shrink-0 rounded-panel border border-rule bg-ground p-4">
+          <section className="shrink-0 rounded-none border border-rule bg-ground p-4">
             <div className="mb-2 flex items-baseline justify-between gap-3">
               <h2 className="text-sm font-semibold text-ink">Model</h2>
-              {selectedModel && (
-                <span className="font-mono text-[10px] uppercase tracking-wide text-muted">
-                  {selectedModel.model_type} · {selectedModel.n_features} features
-                </span>
-              )}
+              <span className="font-mono text-xs tracking-wide text-muted">
+                {featureColumns.length} input columns
+              </span>
             </div>
 
             <select
@@ -188,7 +209,7 @@ export function PredictScreen({
               className="
                 w-full
                 cursor-pointer
-                rounded-panel
+                rounded-none
                 border
                 border-rule
                 bg-surface
@@ -211,21 +232,21 @@ export function PredictScreen({
                   key={model.model_key}
                   value={model.model_key}
                 >
-                  {model.model_name} · {model.model_type}
+                  {nameWithType(model.model_name, model.model_type)}
                 </option>
               ))}
             </select>
           </section>
 
           {/* Input mode toggle */}
-          <div className="grid shrink-0 grid-cols-2 gap-2 rounded-panel border border-rule bg-ground p-1.5">
+          <div className="grid shrink-0 grid-cols-2 gap-2 rounded-none border border-rule bg-ground p-1.5">
             <button
               type="button"
               aria-pressed={mode === "csv"}
               onClick={() => switchMode("csv")}
               className={`
                 cursor-pointer
-                rounded-panel
+                rounded-none
                 px-4
                 py-2
                 text-sm
@@ -234,7 +255,7 @@ export function PredictScreen({
                 duration-150
                 ${
                   mode === "csv"
-                    ? "bg-surface text-ink shadow-sm"
+                    ? "bg-surface text-ink "
                     : "text-muted hover:text-ink"
                 }
               `}
@@ -248,7 +269,7 @@ export function PredictScreen({
               onClick={() => switchMode("manual")}
               className={`
                 cursor-pointer
-                rounded-panel
+                rounded-none
                 px-4
                 py-2
                 text-sm
@@ -257,7 +278,7 @@ export function PredictScreen({
                 duration-150
                 ${
                   mode === "manual"
-                    ? "bg-surface text-ink shadow-sm"
+                    ? "bg-surface text-ink "
                     : "text-muted hover:text-ink"
                 }
               `}
@@ -269,15 +290,18 @@ export function PredictScreen({
           {/* CSV mode */}
           {mode === "csv" ? (
             <div className="flex min-h-0 flex-1 flex-col gap-3">
-              <Dropzone
-                onFile={handleFile}
-                loading={loading}
-                fileName={file?.name}
-              />
+              <div className="min-h-0 flex-1">
+                <Dropzone
+                  onFile={handleFile}
+                  loading={loading}
+                  fileName={file?.name}
+                  fill
+                />
+              </div>
 
               {/* Column mismatch */}
               {mismatch && (
-                <div className="shrink-0 rounded-panel border border-rule bg-ground px-4 py-3">
+                <div className="shrink-0 rounded-none border border-rule bg-ground px-4 py-3">
                   <p className="text-sm font-medium text-ink">
                     Column mismatch
                   </p>
@@ -307,26 +331,12 @@ export function PredictScreen({
                 </div>
               )}
 
-              <div className="mt-auto flex shrink-0 justify-end">
+              <div className="flex shrink-0 justify-end">
                 <button
                   type="button"
                   onClick={handlePredictCsv}
                   disabled={!canPredictCsv}
-                  className={`
-                    rounded-panel
-                    border
-                    px-5
-                    py-2.5
-                    text-sm
-                    font-medium
-                    transition-all
-                    duration-150
-                    ${
-                      canPredictCsv
-                        ? "cursor-pointer border-orange-700 bg-orange-700 text-white hover:opacity-90 active:scale-[0.98]"
-                        : "cursor-not-allowed border-rule bg-ground text-muted opacity-60"
-                    }
-                  `}
+                  className="btn-primary"
                 >
                   {loading ? "Predicting…" : "Predict"}
                 </button>
@@ -336,14 +346,21 @@ export function PredictScreen({
             /* Manual mode */
             <div className="flex min-h-0 flex-1 flex-col gap-3">
               <div className="flex shrink-0 items-center justify-between gap-3">
-                <p className="text-xs text-muted">Provide one value for every feature.</p>
-                <span className="shrink-0 rounded-full bg-ground px-2.5 py-1 font-mono text-[10px] uppercase tracking-wide text-muted">
-                  {featureColumns.length} features
-                </span>
+                <p className="m-0 text-xs text-muted">
+                  {fillError ?? "Provide one value for every column."}
+                </p>
+                <button
+                  type="button"
+                  onClick={handleFillTestRow}
+                  disabled={fillLoading || loading}
+                  className="btn-secondary shrink-0"
+                >
+                  {fillLoading ? "Loading…" : "Fill with a test row"}
+                </button>
               </div>
 
               {/* Feature grid -- this screen's one scroll region */}
-              <div className="grid min-h-0 flex-1 auto-rows-min gap-3 overflow-y-auto rounded-panel border border-rule bg-surface p-3 sm:grid-cols-2">
+              <div className="grid min-h-0 flex-1 auto-rows-min gap-3 overflow-y-auto rounded-none border border-rule bg-surface p-3 sm:grid-cols-2">
                 {featureColumns.map((column, index) => {
                   const isMissing = manualMissing.includes(
                     column.name,
@@ -353,7 +370,7 @@ export function PredictScreen({
                     <div
                       key={column.name}
                       className={`
-                        rounded-panel
+                        rounded-none
                         border
                         bg-ground
                         p-3
@@ -370,14 +387,14 @@ export function PredictScreen({
                           htmlFor={`manual-${column.name}`}
                           className="min-w-0 text-xs font-medium text-ink"
                         >
-                          <span className="mr-1 font-mono text-[10px] text-muted">
+                          <span className="mr-1 font-mono text-xs text-muted">
                             {String(index + 1).padStart(2, "0")}
                           </span>
 
                           {column.name}
                         </label>
 
-                        <span className="shrink-0 font-mono text-[10px] lowercase text-muted">
+                        <span className="shrink-0 font-mono text-xs lowercase text-muted">
                           {column.dtype}
                         </span>
                       </div>
@@ -411,7 +428,7 @@ export function PredictScreen({
                         }
                         className={`
                           w-full
-                          rounded-panel
+                          rounded-none
                           border
                           bg-surface
                           px-3
@@ -436,7 +453,7 @@ export function PredictScreen({
 
               {/* Missing fields */}
               {manualMissing.length > 0 && (
-                <div className="shrink-0 rounded-panel border border-rule bg-ground px-4 py-3">
+                <div className="shrink-0 rounded-none border border-rule bg-ground px-4 py-3">
                   <p className="text-sm font-medium text-ink">
                     Complete the required fields
                   </p>
@@ -460,21 +477,7 @@ export function PredictScreen({
                   type="button"
                   onClick={handlePredictManual}
                   disabled={loading}
-                  className={`
-                    rounded-panel
-                    border
-                    px-5
-                    py-2.5
-                    text-sm
-                    font-medium
-                    transition-all
-                    duration-150
-                    ${
-                      !loading
-                        ? "cursor-pointer border-orange-700 bg-orange-700 text-white hover:opacity-90 active:scale-[0.98]"
-                        : "cursor-not-allowed border-rule bg-ground text-muted opacity-60"
-                    }
-                  `}
+                  className="btn-primary"
                 >
                   {loading ? "Predicting…" : "Predict"}
                 </button>
@@ -484,7 +487,7 @@ export function PredictScreen({
 
           {/* Error */}
           {error && (
-            <div className="shrink-0 rounded-panel border border-rule bg-ground px-4 py-3">
+            <div className="shrink-0 rounded-none border border-rule bg-ground px-4 py-3">
               <p className="text-sm font-medium text-ink">
                 Prediction failed
               </p>
@@ -501,12 +504,7 @@ export function PredictScreen({
           {result ? (
             <PredictionTable result={result} />
           ) : (
-            <div className="flex flex-1 flex-col items-center justify-center rounded-panel border border-rule bg-ground px-4 py-12 text-center">
-              <p className="text-sm font-medium text-ink">No prediction yet</p>
-              <p className="mt-2 max-w-xs text-xs text-muted">
-                Results appear here once you run a prediction.
-              </p>
-            </div>
+            <p className="m-0 text-muted">Results appear here once you run a prediction.</p>
           )}
         </div>
       </div>
@@ -529,7 +527,7 @@ function PredictionTable({
   );
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col rounded-panel border border-rule bg-surface p-5">
+    <section className="flex min-h-0 flex-1 flex-col rounded-none border border-rule bg-surface p-5">
       {/* Result header */}
       <div className="mb-4 flex shrink-0 flex-wrap items-end justify-between gap-3">
         <div>
@@ -542,7 +540,7 @@ function PredictionTable({
           </h2>
         </div>
 
-        <span className="rounded-full bg-ground px-3 py-1.5 font-mono text-xs text-ink">
+        <span className="rounded-none bg-ground px-3 py-1.5 font-mono text-xs text-ink">
           {result.n_samples}{" "}
           {result.n_samples === 1
             ? "prediction"
@@ -551,7 +549,7 @@ function PredictionTable({
       </div>
 
       {/* Table */}
-      <div className="min-h-0 flex-1 overflow-y-auto rounded-panel border border-rule">
+      <div className="min-h-0 flex-1 overflow-y-auto rounded-none border border-rule">
         <table className="w-full min-w-[420px] text-left text-sm">
           <thead>
             <tr className="border-b border-rule bg-ground">

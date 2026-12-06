@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+import pandas as pd
+
 from app.core.errors import NotFoundError
 from app.core.preprocessing import FittedPreprocessors
 from app.schemas.data import DataType
@@ -37,6 +39,7 @@ class TrainingRecord:
     test_size: float
     fitted: FittedPreprocessors
     results: list[TrainedModelResult]
+    test_rows: pd.DataFrame | None = None
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
 
@@ -50,6 +53,7 @@ def save_training(
     test_size: float,
     fitted: FittedPreprocessors,
     results: list[TrainedModelResult],
+    test_rows: pd.DataFrame | None = None,
 ) -> TrainingRecord:
     training_id = str(uuid.uuid4())
     record = TrainingRecord(
@@ -60,6 +64,7 @@ def save_training(
         test_size=test_size,
         fitted=fitted,
         results=results,
+        test_rows=test_rows,
     )
     _STORE[training_id] = record
     return record

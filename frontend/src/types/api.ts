@@ -157,6 +157,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/training/{training_id}/test-row": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Test Row
+         * @description One real, untransformed row from this run's test split, keyed by the
+         *     original feature columns, so a user can try Predict without typing every
+         *     value. `index` wraps around the test split.
+         */
+        get: operations["get_test_row_api_training__training_id__test_row_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/prediction/predict": {
         parameters: {
             query?: never;
@@ -521,6 +543,20 @@ export interface components {
         SampleListResponse: {
             /** Samples */
             samples: components["schemas"]["SampleDatasetInfo"][];
+        };
+        /**
+         * TestRowResponse
+         * @description One untransformed row of a run's test split, keyed by original column.
+         */
+        TestRowResponse: {
+            /** Index */
+            index: number;
+            /** N Test Rows */
+            n_test_rows: number;
+            /** Values */
+            values: {
+                [key: string]: unknown;
+            };
         };
         /** TrainRequest */
         TrainRequest: {
@@ -996,6 +1032,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrainResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_test_row_api_training__training_id__test_row_get: {
+        parameters: {
+            query?: {
+                index?: number;
+            };
+            header?: never;
+            path: {
+                training_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestRowResponse"];
                 };
             };
             /** @description Bad Request */

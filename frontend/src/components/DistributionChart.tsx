@@ -1,94 +1,68 @@
-import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartFrame } from "./charts/ChartFrame";
-import { bucketsForColumn, topBucketCaption } from "../lib/distribution";
+import { ANIMATION, AXIS_BARE, BAR, CURSOR_BAND, GRID, TOOLTIP_STYLE, axisTick } from "./charts/chartTheme";
+import { bucketsForColumn, middleMass } from "../lib/distribution";
 import type { components } from "../types/api";
 
 type ColumnSummary = components["schemas"]["ColumnSummary"];
 
-const AXIS_TICK = { fontSize: 10, fontFamily: "var(--font-mono)", fill: "var(--color-muted)" };
-
 interface DistributionChartProps {
   column: ColumnSummary;
-  // The colour for the target column's bars/label -- the model type its
-  // data_type will train (EdaScreen.tsx), not always --signal. Every
-  // non-target column stays --ink regardless.
-  targetAccentVar: string;
-  // Set together only for the PDF report's off-screen capture
-  // (docs/plans/pdf-report.md's captureChartSvg) -- see ChartFrame.
+  // Kept for the PDF report's call signature; bars follow the chart theme.
+  targetAccentVar?: string;
+  className?: string;
+  // Set together only for the PDF report's off-screen capture -- see ChartFrame.
   width?: number;
   height?: number;
   isAnimationActive?: boolean;
-  // On-screen chart height, a Tailwind height class -- EDA's main panel
-  // (screen 2) needs this smaller than the default so the panel never
-  // needs its own scroll region (CLAUDE.md's layout rule; the rail is
-  // this screen's one scroll region).
-  chartHeightClassName?: string;
 }
 
-/** One column's distribution -- screen 2's right column, target first
- * (frontend.md). The target's chart is the "series in focus": it gets the
- * accent colour, everything else --ink. A text caption carries the same key
- * number for the quality floor's "text alternatives" requirement. */
-export function DistributionChart({
-  column,
-  targetAccentVar,
-  width,
-  height,
-  isAnimationActive,
-  chartHeightClassName = "h-72",
-}: DistributionChartProps) {
+/** One column's distribution: bins in `accent-soft`, the middle mass in
+ * `accent`. Numeric ticks are the lower bin edge. */
+export function DistributionChart({ column, className = "h-[378px]", width, height }: DistributionChartProps) {
+  const compact = width !== undefined;
   const buckets = bucketsForColumn(column);
-  const caption = topBucketCaption(buckets);
-  const barColor = column.is_target ? targetAccentVar : "var(--color-ink)";
+  const highlight = middleMass(column);
+  const isNumeric = column.distribution.kind === "numeric";
+  const tick = axisTick(compact);
+
+  if (buckets.length === 0) return <p className="text-[24px] text-muted">No values to chart.</p>;
+
+  const data = buckets.map((b) => ({
+    ...b,
+    tick: isNumeric ? b.label.split("–")[0] : b.label,
+  }));
 
   return (
-    <div className="rounded-panel border border-rule bg-surface p-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-sm font-medium text-ink">
-          {column.name}
-          {column.is_target && (
-            <span className="ml-2 font-mono text-xs uppercase" style={{ color: targetAccentVar }}>
-              target
-            </span>
-          )}
-        </h3>
-        {column.missing_count > 0 && (
-          <span className="shrink-0 font-mono text-xs text-muted">
-            {(column.missing_pct * 100).toFixed(0)}% missing
-          </span>
-        )}
-      </div>
-      {buckets.length > 0 ? (
-        <ChartFrame className={`mt-2 ${chartHeightClassName}`} width={width} height={height}>
-          <BarChart data={buckets} margin={{ top: 4, right: 4, left: 4, bottom: 4 }}>
-            <CartesianGrid stroke="var(--color-rule)" vertical={false} />
-            <XAxis
-              dataKey="label"
-              tick={AXIS_TICK}
-              interval={0}
-              angle={-30}
-              textAnchor="end"
-              height={40}
-            />
-            <YAxis tick={AXIS_TICK} allowDecimals={false} width={32} />
-            <Tooltip
-              contentStyle={{
-                background: "var(--color-surface)",
-                border: "1px solid var(--color-rule)",
-                borderRadius: 4,
-                boxShadow: "none",
-                fontFamily: "var(--font-mono)",
-                fontSize: 12,
-              }}
-              cursor={{ fill: "var(--color-rule)", opacity: 0.3 }}
-            />
-            <Bar dataKey="count" fill={barColor} radius={0} isAnimationActive={isAnimationActive} />
-          </BarChart>
-        </ChartFrame>
-      ) : (
-        <p className="mt-2 text-sm text-muted">No values to chart.</p>
-      )}
-      {caption && <p className="mt-1 font-mono text-xs text-muted">{caption}</p>}
-    </div>
+    <ChartFrame
+      className={className}
+      width={width}
+      height={height}
+      label={`Histogram of ${column.name}${highlight ? `: ${highlight.title}` : ""}`}
+    >
+      <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="6%">
+        <CartesianGrid {...GRID} />
+        <XAxis
+          dataKey="tick"
+          tick={tick}
+          interval="preserveStartEnd"
+          minTickGap={12}
+          tickFormatter={(v: string) => (!isNumeric && !compact && v.length > 12 ? `${v.slice(0, 11)}…` : v)}
+          {...AXIS_BARE}
+        />
+        <YAxis tick={tick} allowDecimals={false} width={compact ? 32 : 70} {...AXIS_BARE} />
+        <Tooltip
+          {...TOOLTIP_STYLE}
+          cursor={CURSOR_BAND}
+          labelFormatter={(_, payload) => String(payload?.[0]?.payload?.label ?? "")}
+          formatter={(v) => [String(v), "count"]}
+        />
+        <Bar dataKey="count" isAnimationActive={ANIMATION}>
+          {data.map((b, i) => (
+            <Cell key={b.label} fill={highlight?.indices.has(i) ? BAR.emphasis : BAR.fill} />
+          ))}
+        </Bar>
+      </BarChart>
+    </ChartFrame>
   );
 }

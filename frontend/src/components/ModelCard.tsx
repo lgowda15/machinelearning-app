@@ -1,4 +1,4 @@
-import { typeBorderClass, typeTextClass } from "../lib/modelType";
+import { nameStatesType, typeBorderClass, typeTextClass } from "../lib/modelType";
 import type { components } from "../types/api";
 
 type ModelSummary = components["schemas"]["ModelSummary"];
@@ -30,53 +30,34 @@ export function ModelCard({
       aria-pressed={selected}
       onClick={onSelect}
       className={`
-        group
         flex
         w-full
+        cursor-pointer
         items-center
         justify-between
-        gap-3
-        rounded-panel
+        gap-4
+        rounded-none
         border
-        bg-surface
-        px-4
-        py-3
+        border-l-4
+        px-5
+        py-2.5
         text-left
-        transition-all
-        duration-150
-        cursor-pointer
         ${
           selected
-            ? `${typeBorderClass(model.model_type)} shadow-sm`
+            ? `${typeBorderClass(model.model_type)} bg-surface-alt`
             : focused
-              ? "border-ink/40"
-              : "border-rule hover:border-ink/40"
+              ? "border-ink bg-surface"
+              : "border-rule bg-surface hover:border-ink"
         }
       `}
     >
       <div className="min-w-0">
-        <h3 className="truncate text-sm font-medium text-ink">
-          {model.model_name}
-        </h3>
+        <h3 className="m-0 text-[28px] leading-tight font-medium text-ink">{model.model_name}</h3>
+        {!nameStatesType(model.model_name, model.model_type) && (
+          <span className={`font-mono text-[24px] ${typeText}`}>{model.model_type}</span>
+        )}
       </div>
-
-      <span
-        className={`
-          shrink-0
-          rounded-full
-          px-2.5
-          py-1
-          font-mono
-          text-[10px]
-          font-medium
-          uppercase
-          tracking-wide
-          bg-ground
-          ${typeText}
-        `}
-      >
-        {model.model_type}
-      </span>
+      {selected && <span aria-hidden="true" className={`shrink-0 text-[28px] ${typeText}`}>✓</span>}
     </button>
   );
 }

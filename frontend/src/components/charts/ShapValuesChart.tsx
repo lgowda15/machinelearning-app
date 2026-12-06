@@ -1,7 +1,6 @@
 import { Bar, BarChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartFrame } from "./ChartFrame";
-import { AXIS_TICK, TOOLTIP_STYLE } from "./chartTheme";
-import { typeColorVar } from "../../lib/modelType";
+import { ANIMATION, AXIS_BARE, CURSOR_BAND, GRID, TOOLTIP_STYLE, axisTick, dataColorForIndex } from "./chartTheme";
 import type { ShapValues } from "../../types/visualizationData";
 
 interface ShapValuesChartProps {
@@ -15,6 +14,7 @@ interface ShapValuesChartProps {
   width?: number;
   height?: number;
   isAnimationActive?: boolean;
+  className?: string;
 }
 
 /** Screen 5's model-specific visual for group_02 (Random Forest, XGBoost)
@@ -35,7 +35,7 @@ export function ShapValuesChart({
   classLabels,
   width,
   height,
-  isAnimationActive,
+  className = "h-[340px]",
 }: ShapValuesChartProps) {
   const is3D = Array.isArray(shapValues[0]?.[0]);
   const nFeatures = is3D ? (shapValues as number[][][])[0].length : (shapValues as number[][])[0].length;
@@ -72,31 +72,29 @@ export function ShapValuesChart({
     .sort((a, b) => (b.__total as number) - (a.__total as number));
 
   const topFeature = rows[0];
-  const color = typeColorVar("classifier");
+  const tick = axisTick(width !== undefined);
 
   return (
     <div>
-      <ChartFrame className="h-56" width={width} height={height}>
+      <ChartFrame className={className} width={width} height={height}>
         <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 16, left: 4, bottom: 4 }}>
-          <CartesianGrid stroke="var(--color-rule)" horizontal={false} />
-          <XAxis type="number" tick={AXIS_TICK} />
-          <YAxis type="category" dataKey="feature" tick={AXIS_TICK} width={90} />
-          <Tooltip {...TOOLTIP_STYLE} cursor={{ fill: "var(--color-rule)", opacity: 0.3 }} />
-          {nClasses > 1 && <Legend wrapperStyle={{ fontSize: 10, fontFamily: "var(--font-mono)" }} />}
+          <CartesianGrid {...GRID} horizontal={false} vertical />
+          <XAxis type="number" tick={tick} {...AXIS_BARE} />
+          <YAxis type="category" dataKey="feature" tick={tick} width={width !== undefined ? 90 : 120} {...AXIS_BARE} />
+          <Tooltip {...TOOLTIP_STYLE} cursor={CURSOR_BAND} />
+          {nClasses > 1 && <Legend wrapperStyle={{ fontSize: width !== undefined ? 10 : 24, fontFamily: "var(--font-mono)" }} />}
           {Array.from({ length: nClasses }, (_, c) => (
             <Bar
               key={c}
               dataKey={`class_${c}`}
               name={classLabels[c] ?? `class ${c}`}
-              fill={color}
-              fillOpacity={nClasses > 1 ? 0.35 + 0.65 * (c / Math.max(nClasses - 1, 1)) : 1}
-              radius={0}
-              isAnimationActive={isAnimationActive}
+              fill={nClasses > 1 ? dataColorForIndex(c) : "var(--color-ink)"}
+              isAnimationActive={ANIMATION}
             />
           ))}
         </BarChart>
       </ChartFrame>
-      <p className="mt-1 font-mono text-xs text-muted">
+      <p className="mt-1 text-[24px] text-muted">
         Mean |SHAP value| across {nSamples} test samples
         {nClasses > 1 ? `, ${nClasses} classes` : ""}. Top feature: {topFeature?.feature as string}.
       </p>

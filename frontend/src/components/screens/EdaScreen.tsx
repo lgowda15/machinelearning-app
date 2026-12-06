@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { DistributionChart } from "../DistributionChart";
+import { Figure } from "../charts/Figure";
 import { ImbalanceBanner } from "../ImbalanceBanner";
-import { ScreenPanel } from "../ScreenPanel";
+import { MarginFacts, MarginLabel, ScreenPanel } from "../ScreenPanel";
 import { Sparkline } from "../Sparkline";
-import { targetColorVarForDataType } from "../../lib/modelType";
+import { middleMass } from "../../lib/distribution";
+import { dataColorForIndex } from "../charts/chartTheme";
 import type { DataProfileResponse } from "../../hooks/useDataset";
 import type { components } from "../../types/api";
 
@@ -14,15 +16,10 @@ interface EdaScreenProps {
 }
 
 /**
- * Screen 2 -- Kaggle-style column explorer, no scroll (CLAUDE.md's layout
- * rule):
- * - top strip: rows/columns/target/data type, imbalance note if present
- * - left rail (~280px): scrollable column list -- name, type badge,
- *   missing %, sparkline. This is the screen's one scroll region, so a
- *   100-column dataset works unchanged.
- * - main panel: the selected column at full size, large distribution
- *   chart plus its stats.
- * Default selection is the target column; arrow keys move the selection.
+ * Step 2 (mockups/02-explore.html): the column list on the left is this
+ * screen's only scroll region; the selected column's name is the h1, its
+ * histogram is Fig. 2, six stats sit below, and the margin holds the dataset
+ * facts and the target's class split. Arrow keys move the selection.
  */
 export function EdaScreen({ profile }: EdaScreenProps) {
   const [imbalanceVisible, setImbalanceVisible] = useState(true);
@@ -30,15 +27,12 @@ export function EdaScreen({ profile }: EdaScreenProps) {
   const orderedColumns = useMemo(() => {
     const target = profile.columns.filter((c) => c.is_target);
     const rest = profile.columns.filter((c) => !c.is_target);
-
     return [...target, ...rest];
   }, [profile.columns]);
 
-  const [selectedIndex, setSelectedIndex] = useState(0);
-
-  // The target column gets the colour associated with the detected
-  // data type. Other distributions remain in the default colour.
-  const targetAccentVar = targetColorVarForDataType(profile.data_type);
+  // The target is listed first; the centre opens on the first other column,
+  // with the target's class split shown in the margin (mockups/02-explore.html).
+  const [selectedIndex, setSelectedIndex] = useState(orderedColumns.length > 1 && orderedColumns[0].is_target ? 1 : 0);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -56,145 +50,141 @@ export function EdaScreen({ profile }: EdaScreenProps) {
   }, [orderedColumns.length]);
 
   const selected = orderedColumns[selectedIndex] ?? orderedColumns[0] ?? null;
+  const targetColumn = profile.columns.find((c) => c.is_target);
 
   return (
-    <ScreenPanel>
-      {/* Top strip */}
-      <div className="mb-3 flex shrink-0 flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-rule pb-3">
-        <h1 className="text-base font-semibold text-ink">EDA</h1>
-        <TopStat label="Rows" value={profile.n_rows.toLocaleString()} />
-        <TopStat label="Columns" value={profile.n_columns.toString()} />
-        <TopStat label="Target" value={profile.target_column ?? "none"} />
-        <TopStat label="Type" value={profile.data_type} />
-      </div>
-
-      {profile.class_imbalance && imbalanceVisible && (
-        <ImbalanceBanner
-          info={profile.class_imbalance}
-          onDismiss={() => setImbalanceVisible(false)}
-        />
-      )}
-
-      <div className="grid min-h-0 flex-1 grid-cols-[280px_1fr] gap-4">
-        {/* Left rail -- the one scroll region */}
+    <ScreenPanel
+      gap={48}
+      margin={
+        <>
+          <div>
+            <MarginLabel>Dataset</MarginLabel>
+            <MarginFacts rows={[["Rows", profile.n_rows.toLocaleString()], ["Type", profile.data_type]]} />
+          </div>
+          {targetColumn && targetColumn.distribution.kind === "categorical" && (
+            <ClassSplit column={targetColumn} />
+          )}
+          {profile.class_imbalance && imbalanceVisible && (
+            <ImbalanceBanner info={profile.class_imbalance} onDismiss={() => setImbalanceVisible(false)} />
+          )}
+        </>
+      }
+    >
+      <div className="grid min-h-0 flex-1 grid-cols-[380px_minmax(0,1fr)] gap-12">
         <div
           role="listbox"
           aria-label="Columns"
-          className="flex min-h-0 flex-col gap-1.5 overflow-y-auto rounded-panel border border-rule bg-ground p-2"
+          className="flex min-h-0 flex-col gap-1 overflow-y-auto border border-rule px-2 py-2.5"
         >
-          {orderedColumns.map((column, index) => (
-            <button
-              key={column.name}
-              type="button"
-              role="option"
-              aria-selected={index === selectedIndex}
-              onClick={() => setSelectedIndex(index)}
-              className={`
-                flex
-                shrink-0
-                cursor-pointer
-                items-center
-                justify-between
-                gap-2
-                rounded-panel
-                border
-                bg-surface
-                px-2.5
-                py-2
-                text-left
-                transition-colors
-                ${index === selectedIndex ? "border-signal" : "border-transparent hover:border-rule"}
-              `}
-            >
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="truncate text-xs font-medium text-ink">{column.name}</span>
-                  {column.is_target && (
-                    <span
-                      className="shrink-0 font-mono text-[9px] uppercase tracking-wide"
-                      style={{ color: targetAccentVar }}
-                    >
-                      target
-                    </span>
-                  )}
-                </div>
-                <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wide text-muted">
-                  <span>{column.dtype}</span>
-                  {column.missing_count > 0 && <span>· {(column.missing_pct * 100).toFixed(0)}% missing</span>}
-                </div>
-              </div>
-
-              <Sparkline
-                column={column}
-                color={column.is_target ? targetAccentVar : "var(--color-muted)"}
-              />
-            </button>
-          ))}
+          <div className="flex justify-between px-2 pb-2.5 pt-1 font-mono text-[24px] text-muted">
+            <span>{orderedColumns.length} columns</span>
+            {orderedColumns.length > 10 && <span>scrolls ↓</span>}
+          </div>
+          {orderedColumns.map((column, index) => {
+            const isSelected = index === selectedIndex;
+            return (
+              <button
+                key={column.name}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => setSelectedIndex(index)}
+                className={`flex w-full shrink-0 items-center justify-between border-l-4 py-3 pr-3.5 pl-3 text-left text-[24px] ${
+                  isSelected ? "border-l-ink bg-surface-alt font-semibold" : "border-l-transparent font-normal"
+                }`}
+              >
+                <span className="min-w-0 truncate">
+                  {column.name}
+                  {column.is_target && <span className="ml-2 font-mono text-[24px] text-accent">target</span>}
+                </span>
+                <Sparkline
+                  column={column}
+                  color={
+                    column.is_target
+                      ? "var(--color-accent)"
+                      : isSelected
+                        ? "var(--color-ink)"
+                        : "var(--color-data-4)"
+                  }
+                />
+              </button>
+            );
+          })}
         </div>
 
-        {/* Main panel -- selected column, full size. Never scrolls: the
-            rail is this screen's one scroll region. */}
-        <div className="min-h-0 overflow-hidden rounded-panel border border-rule bg-surface p-4">
-          {selected && <ColumnDetail column={selected} accentVar={targetAccentVar} />}
-        </div>
+        {selected && <ColumnDetail column={selected} />}
       </div>
     </ScreenPanel>
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Top strip stat                                                             */
-/* -------------------------------------------------------------------------- */
+function ColumnDetail({ column }: { column: ColumnSummary }) {
+  const highlight = middleMass(column);
+  const f = (v: number | null | undefined) => (v != null ? v.toFixed(3) : "—");
+  const missing = `${column.missing_count} (${(column.missing_pct * 100).toFixed(0)}%)`;
 
-function TopStat({ label, value }: { label: string; value: string }) {
+  const stats: [string, string][] =
+    column.dtype === "numeric"
+      ? [
+          ["Mean", f(column.mean)],
+          ["Std dev", f(column.std)],
+          ["Min", f(column.min)],
+          ["Max", f(column.max)],
+          ["Median", f(column.median)],
+          ["Missing", missing],
+        ]
+      : [
+          [
+            "Most common",
+            column.top_value != null ? `${column.top_value} (${column.top_value_freq})` : "—",
+          ],
+          ["Unique", String(column.unique_count)],
+          ["Missing", missing],
+        ];
+
   return (
-    <span className="font-mono text-xs text-muted">
-      {label} <span className="text-ink">{value}</span>
-    </span>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/* Selected column detail                                                     */
-/* -------------------------------------------------------------------------- */
-
-function ColumnDetail({
-  column,
-  accentVar,
-}: {
-  column: ColumnSummary;
-  accentVar: string;
-}) {
-  return (
-    <div>
-      <DistributionChart column={column} targetAccentVar={accentVar} chartHeightClassName="h-36" />
-
-      <dl className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-        {column.dtype === "numeric" ? (
-          <>
-            <Stat label="Mean" value={column.mean != null ? column.mean.toFixed(3) : "—"} />
-            <Stat label="Std dev" value={column.std != null ? column.std.toFixed(3) : "—"} />
-            <Stat label="Min" value={column.min != null ? column.min.toFixed(3) : "—"} />
-            <Stat label="Max" value={column.max != null ? column.max.toFixed(3) : "—"} />
-          </>
-        ) : (
-          <Stat
-            label="Most common"
-            value={column.top_value != null ? `${column.top_value} (${column.top_value_freq})` : "—"}
-          />
-        )}
-        <Stat label="Unique" value={column.unique_count.toString()} />
-        <Stat label="Missing" value={`${(column.missing_pct * 100).toFixed(1)}% (${column.missing_count})`} />
+    <div className="flex min-h-0 min-w-0 flex-col gap-[14px]">
+      <h1 className="m-0 truncate font-serif text-[56px] leading-[1.1] font-semibold">{column.name}</h1>
+      <Figure n={2} title={highlight?.title ?? "Distribution"} className="mt-0">
+        <DistributionChart column={column} className="h-[318px]" />
+      </Figure>
+      <dl className="m-0 mt-auto grid grid-cols-3 gap-x-6 gap-y-3 border-t border-rule pt-3.5">
+        {stats.map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className="font-mono text-[24px] text-muted">{label}</dt>
+            <dd className="m-0 truncate font-mono text-[40px] font-medium">{value}</dd>
+          </div>
+        ))}
       </dl>
     </div>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+/** The target's class split as one proportional bar with its counts. */
+function ClassSplit({ column }: { column: ColumnSummary }) {
+  const dist = column.distribution;
+  if (dist.kind !== "categorical") return null;
+  const total = dist.counts.reduce((a, b) => a + b, 0) + dist.other_count;
+  if (total === 0) return null;
+  const parts = dist.categories.map((name, i) => ({ name, count: dist.counts[i] }));
+  if (dist.other_count > 0) parts.push({ name: "other", count: dist.other_count });
+  const colour = (i: number) => (i === 1 ? "var(--color-accent)" : dataColorForIndex(i === 0 ? 0 : i));
+
   return (
-    <div className="rounded-panel border border-rule bg-ground px-2.5 py-1.5">
-      <p className="font-mono text-[10px] uppercase tracking-wide text-muted">{label}</p>
-      <p className="truncate font-mono text-sm text-ink">{value}</p>
+    <div>
+      <MarginLabel>Target classes</MarginLabel>
+      <div className="my-2.5 flex h-[22px]" role="img" aria-label={parts.map((p) => `${p.name} ${p.count}`).join(", ")}>
+        {parts.map((p, i) => (
+          <div key={p.name} style={{ width: `${(p.count / total) * 100}%`, background: colour(i) }} />
+        ))}
+      </div>
+      <div className="flex flex-wrap justify-between gap-x-4 text-[24px]">
+        {parts.map((p, i) => (
+          <span key={p.name} style={i === 1 ? { color: "var(--color-accent)" } : undefined}>
+            {p.name} {p.count}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

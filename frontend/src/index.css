@@ -1,96 +1,67 @@
 @import "tailwindcss";
 
-@import "@fontsource/inter/400.css";
-@import "@fontsource/inter/500.css";
-@import "@fontsource/inter/600.css";
+@import "@fontsource/newsreader/500.css";
+@import "@fontsource/newsreader/600.css";
 
-@import "@fontsource/jetbrains-mono/400.css";
-@import "@fontsource/jetbrains-mono/500.css";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/400-italic.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
 
 /*
- * Design tokens
+ * Design tokens -- DESIGN.md SS2-SS5 is the source of truth.
  */
 
 @theme {
-  /* Surfaces, text, hairlines -- darkened one step from the original set for
-   * legibility on a TV viewed from across a room (frontend.md). */
-  --color-ground: #e3e6ec;
-  --color-surface: #ffffff;
-  --color-surface-alt: #eef1f5;
-  --color-rule: #b0b9c4;
-  --color-ink: #16203d;
-  --color-muted: #535c68;
+  --color-ground: #faf7f2;
+  --color-surface: #faf7f2;
+  --color-surface-alt: #f1eadc;
+  --color-ink: #1f1d1a;
+  --color-muted: #5f594f;
+  --color-rule: #d9d2c5;
 
-  /* Informational blue -- NOT a primary action colour. Reserved for: the
-   * active step in the stepper, selected/focused states, and links. See
-   * --color-orange-* for primary actions. */
-  --color-signal: #1b6ef3;
+  --color-accent: #8a5a12;
+  --color-accent-soft: #e2cda8;
+  /* Was blue; now the accent (focus, selection, links). */
+  --color-signal: #8a5a12;
 
-  /* Primary action colour (Begin, Continue, Predict, slider fill, primary
-   * buttons). orange-500 is the PES compass-gold brand hex, unchanged;
-   * orange-700 is the button shade -- darkened until white text on it clears
-   * WCAG AA (5.50:1). */
-  --color-orange-50: #fcf6ee;
-  --color-orange-100: #f8e9d5;
-  --color-orange-200: #f1d3ac;
-  --color-orange-300: #e9b97c;
-  --color-orange-400: #e2a250;
-  --color-orange-500: #d98a24;
-  --color-orange-600: #b3721e;
-  --color-orange-700: #935d18;
-  --color-orange-800: #724813;
-  --color-orange-900: #51330d;
+  /* Model-type colours. Always paired with the type's text label. */
+  --color-type-classifier: #2f5d50;
+  --color-type-cluster: #8c3b2e;
+  --color-type-regress: #5e6a1f;
+  --color-type-reduce: #8a5a12;
 
-  /* PES navy scale. navy-900 is the original --brand-navy hex, unchanged --
-   * shell header, logo surround, step indicator rail. */
-  --color-navy-50: #eff2fb;
-  --color-navy-100: #d7def4;
-  --color-navy-200: #afbce9;
-  --color-navy-300: #7f94db;
-  --color-navy-400: #4c69cd;
-  --color-navy-500: #304cab;
-  --color-navy-600: #263c88;
-  --color-navy-700: #1e306c;
-  --color-navy-800: #1a295c;
-  --color-navy-900: #16234f;
+  /* Categorical scale, in selection order. Pair each with a marker shape. */
+  --color-data-1: #1f1d1a;
+  --color-data-2: #8a5a12;
+  --color-data-3: #4f6f52;
+  --color-data-4: #9c9184;
+  --color-data-5: #8c3b2e;
+  --color-data-6: #5e6a1f;
 
-  /* Model-type colours -- four fixed, distinguishable hues (validated for
-   * deuteranopia/protanopia separation and a normal-vision floor with
-   * scripts/validate_palette.js from the dataviz skill; classifier is
-   * deliberately NOT --color-signal, so "informational blue" and "this is a
-   * classifier" never read as the same signal). Always pair with the type's
-   * text label -- colour is never the only cue. */
-  --color-type-classifier: #2255a4;
-  --color-type-cluster: #1e9e6b;
-  --color-type-regress: #c4453a;
-  --color-type-reduce: #9b5fe0;
+  /* Confusion-matrix ramp, low to high (five steps across DESIGN.md SS3's
+   * #F3EADA -> #B98A44 -> #8A5A12). */
+  --color-scale-1: #f3eada;
+  --color-scale-2: #dcc294;
+  --color-scale-3: #b98a44;
+  --color-scale-4: #a06f2a;
+  --color-scale-5: #8a5a12;
 
-  /* Categorical scale for multi-model comparison charts (e.g. Compare's bar
-   * chart) -- ordered, adjacent entries validated distinct at small sizes.
-   * Assign by selection order, never cycle arbitrarily. */
-  --color-data-1: #2a78d6;
-  --color-data-2: #eb6834;
-  --color-data-3: #1baf7a;
-  --color-data-4: #eda100;
-  --color-data-5: #e87ba4;
-  --color-data-6: #008300;
-  --color-data-7: #4a3aa7;
-  --color-data-8: #e34948;
-  --color-data-9: #1670a3;
-  --color-data-10: #a8621c;
+  --font-serif: "Newsreader", Georgia, serif;
+  --font-sans: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
 
-  /* Sequential scale (single hue, light to dark) for the confusion matrix --
-   * cell colour encodes magnitude, never a categorical/type colour. */
-  --color-scale-1: #eaf1fc;
-  --color-scale-2: #bfd7f5;
-  --color-scale-3: #7fa9e8;
-  --color-scale-4: #3f73c9;
-  --color-scale-5: #1f4c99;
+  /* Nothing under 24px at 1920x1080 (DESIGN.md SS4/SS5): the Tailwind text
+   * steps are lifted to the type scale so no utility can go below it. */
+  --text-xs: 1.5rem;
+  --text-sm: 1.5rem;
+  --text-base: 1.75rem;
+  --text-lg: 1.875rem;
 
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
-
-  --radius-panel: 6px;
+  --radius-panel: 0px;
 }
 
 @layer base {
@@ -98,11 +69,18 @@
     scroll-behavior: smooth;
   }
 
+  #root {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
   body {
     margin: 0;
     background-color: var(--color-ground);
     color: var(--color-ink);
     font-family: var(--font-sans);
+    font-size: 28px;
+    overflow: hidden;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -123,7 +101,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-signal);
+    outline: 3px solid var(--color-accent);
     outline-offset: 2px;
   }
 
@@ -136,5 +114,48 @@
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
     }
+  }
+}
+
+@layer components {
+  /* Serif numbers use lining, tabular figures (DESIGN.md SS2). */
+  .font-serif {
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .btn-primary,
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    border-radius: 0;
+    padding: 18px 32px;
+    font-family: var(--font-sans);
+    font-size: 28px;
+    line-height: 1.1;
+  }
+
+  .btn-primary {
+    border: 2px solid var(--color-ink);
+    background: var(--color-ink);
+    color: var(--color-ground);
+    font-weight: 600;
+    box-shadow: inset 0 -5px 0 var(--color-accent);
+  }
+
+  .btn-secondary {
+    border: 2px solid var(--color-ink);
+    background: transparent;
+    color: var(--color-ink);
+    font-weight: 500;
+  }
+
+  .btn-primary:disabled,
+  .btn-secondary:disabled {
+    border-color: var(--color-rule);
+    background: transparent;
+    color: var(--color-muted);
+    box-shadow: none;
   }
 }

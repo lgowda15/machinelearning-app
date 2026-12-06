@@ -1,7 +1,7 @@
 import { ScreenHeader } from "../ScreenHeader";
 import { ScreenPanel } from "../ScreenPanel";
 import { SplitSlider } from "../SplitSlider";
-import { typeBorderClass, typeTextClass } from "../../lib/modelType";
+import { typeBorderClass, nameStatesType, typeTextClass } from "../../lib/modelType";
 import type { useTraining } from "../../hooks/useTraining";
 import type { components } from "../../types/api";
 
@@ -40,7 +40,7 @@ export function TrainingScreen({
     return (
       <ScreenPanel>
         <div className="flex flex-col items-center justify-center py-12 text-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-ground text-muted">
+          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-none bg-ground text-muted">
             —
           </div>
 
@@ -72,47 +72,15 @@ export function TrainingScreen({
 
   return (
     <ScreenPanel>
-      <ScreenHeader
-        title="Training"
-        description="Review your training configuration and start training the selected models."
-      />
+      <ScreenHeader title="Training" />
 
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-6">
         {/* Left: split configuration */}
         <div className="flex min-h-0 flex-col gap-4">
-          <section className="rounded-panel border border-rule bg-ground p-5">
-            <div className="mb-4">
-              <h2 className="text-sm font-semibold text-ink">
-                Training configuration
-              </h2>
-
-              <p className="mt-1 text-xs text-muted">
-                Choose how much of the dataset should be reserved for
-                evaluation.
-              </p>
-            </div>
-
-            <div className="rounded-panel border border-rule bg-surface p-4">
-              <SplitSlider
-                testSize={testSize}
-                onChange={onTestSizeChange}
-                disabled={loading}
-              />
-            </div>
-
-            <div className="mt-3 flex flex-wrap gap-2">
-              <span className="rounded-full bg-surface px-3 py-1.5 font-mono text-xs text-ink">
-                {(1 - testSize) * 100}% training
-              </span>
-
-              <span className="rounded-full bg-surface px-3 py-1.5 font-mono text-xs text-muted">
-                {testSize * 100}% testing
-              </span>
-            </div>
-          </section>
+          <SplitSlider testSize={testSize} onChange={onTestSizeChange} disabled={loading} />
 
           {error && (
-            <div className="shrink-0 rounded-panel border border-rule bg-ground px-4 py-3">
+            <div className="shrink-0 rounded-none border border-rule bg-ground px-4 py-3">
               <p className="text-sm font-medium text-ink">
                 Training failed
               </p>
@@ -127,23 +95,9 @@ export function TrainingScreen({
         {/* Right: selected models + training status/action */}
         <div className="flex min-h-0 flex-col gap-4">
           <section className="flex min-h-0 flex-1 flex-col">
-            <div className="mb-3 flex shrink-0 items-end justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-semibold text-ink">
-                  Selected models
-                </h2>
-
-                <p className="mt-1 text-xs text-muted">
-                  {selectedModels.length} model
-                  {selectedModels.length === 1 ? "" : "s"} will be
-                  trained.
-                </p>
-              </div>
-
-              <span className="rounded-full bg-ground px-3 py-1.5 font-mono text-xs text-muted">
-                {selectedModels.length}
-              </span>
-            </div>
+            <h2 className="m-0 mb-3 shrink-0 text-sm font-semibold text-ink">
+              {selectedModels.length} model{selectedModels.length === 1 ? "" : "s"} will be trained
+            </h2>
 
             <div className="grid min-h-0 flex-1 auto-rows-min gap-3 overflow-y-auto sm:grid-cols-2">
               {selectedModels.map((model, index) => {
@@ -170,7 +124,7 @@ export function TrainingScreen({
           </section>
 
           {/* Training action */}
-          <section className="shrink-0 rounded-panel border border-rule bg-surface p-5">
+          <section className="shrink-0 border-t border-rule pt-4">
             {!loading && !trainingComplete && (
               <>
                 <div className="flex flex-col gap-1">
@@ -188,22 +142,7 @@ export function TrainingScreen({
                   <button
                     type="button"
                     onClick={handleTrain}
-                    className="
-                      cursor-pointer
-                      rounded-panel
-                      border
-                      border-orange-700
-                      bg-orange-700
-                      px-5
-                      py-2.5
-                      text-sm
-                      font-medium
-                      text-white
-                      transition-all
-                      duration-150
-                      hover:opacity-90
-                      active:scale-[0.98]
-                    "
+                    className="btn-primary"
                   >
                     Train selected models
                   </button>
@@ -224,7 +163,7 @@ export function TrainingScreen({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-signal" />
+                  <span className="h-2 w-2 animate-pulse rounded-none bg-signal" />
 
                   <span className="font-mono text-xs text-signal">
                     TRAINING
@@ -244,10 +183,6 @@ export function TrainingScreen({
                     All selected models finished successfully.
                   </p>
                 </div>
-
-                <span className="shrink-0 rounded-full bg-ground px-3 py-1.5 font-mono text-xs text-signal">
-                  ✓ COMPLETE
-                </span>
               </div>
             )}
           </section>
@@ -276,17 +211,17 @@ function ModelTrainingCard({
   return (
     <div
       className={`
-        rounded-panel
+        rounded-none
         border
-        bg-surface
-        p-4
+        bg-ground
+        p-3
         transition-all
         duration-150
         ${
           isDone
             ? `${typeBorderClass(model.model_type)}`
             : isTraining
-              ? "border-signal shadow-sm"
+              ? "border-signal "
               : "border-rule"
         }
       `}
@@ -302,7 +237,7 @@ function ModelTrainingCard({
               shrink-0
               items-center
               justify-center
-              rounded-panel
+              rounded-none
               border
               font-mono
               text-xs
@@ -323,22 +258,11 @@ function ModelTrainingCard({
               {model.model_name}
             </h3>
 
-            <p
-              className={`
-                mt-1
-                font-mono
-                text-[10px]
-                uppercase
-                tracking-wide
-                ${
-                  isDone
-                    ? typeTextClass(model.model_type)
-                    : "text-muted"
-                }
-              `}
-            >
-              {model.model_type}
-            </p>
+            {!nameStatesType(model.model_name, model.model_type) && (
+              <p className={`m-0 font-mono text-xs ${isDone ? typeTextClass(model.model_type) : "text-muted"}`}>
+                {model.model_type}
+              </p>
+            )}
           </div>
         </div>
 
@@ -347,7 +271,7 @@ function ModelTrainingCard({
           className={`
             shrink-0
             font-mono
-            text-[10px]
+            text-xs
             uppercase
             tracking-wide
             ${

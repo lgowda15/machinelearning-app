@@ -183,4 +183,36 @@ describe("PredictScreen", () => {
     await waitFor(() => expect(POST).toHaveBeenCalledTimes(1));
     expect(await screen.findByText("1 prediction")).toBeInTheDocument();
   });
+
+  it("fills the form from a real test row, then the next one on a second click", async () => {
+    const user = userEvent.setup();
+    GET.mockReset()
+      .mockResolvedValueOnce({ data: { index: 0, n_test_rows: 20, values: { a: 1.5, b: null } } })
+      .mockResolvedValueOnce({ data: { index: 1, n_test_rows: 20, values: { a: 7, b: 8 } } });
+
+    render(<Harness profile={profile} trainingResults={trainingResults} />);
+    await user.click(screen.getByRole("button", { name: "Enter values" }));
+
+    await user.click(screen.getByRole("button", { name: "Fill with a test row" }));
+    await waitFor(() => expect(screen.getByLabelText(/^01\s*a$/)).toHaveValue(1.5));
+    expect(screen.getByLabelText(/^02\s*b$/)).toHaveValue(null);
+    expect(GET).toHaveBeenLastCalledWith("/api/training/{training_id}/test-row", {
+      params: { path: { training_id: "t1" }, query: { index: 0 } },
+    });
+
+    await user.click(screen.getByRole("button", { name: "Fill with a test row" }));
+    await waitFor(() => expect(screen.getByLabelText(/^01\s*a$/)).toHaveValue(7));
+    expect(GET).toHaveBeenLastCalledWith("/api/training/{training_id}/test-row", {
+      params: { path: { training_id: "t1" }, query: { index: 1 } },
+    });
+  });
+
+  it("shows why a test row could not be loaded", async () => {
+    const user = userEvent.setup();
+    GET.mockReset().mockResolvedValueOnce({ error: { message: "No test rows." } });
+    render(<Harness profile={profile} trainingResults={trainingResults} />);
+    await user.click(screen.getByRole("button", { name: "Enter values" }));
+    await user.click(screen.getByRole("button", { name: "Fill with a test row" }));
+    expect(await screen.findByText(/No test rows/)).toBeInTheDocument();
+  });
 });
