@@ -160,8 +160,8 @@ export function CompareScreen({
                   duration-150
                   ${
                     isSelected
-                      ? `${typeBorderClass(model.model_type)} shadow-sm`
-                      : "cursor-pointer border-rule hover:border-ink/40 hover:shadow-sm"
+                      ? `${typeBorderClass(model.model_type)} `
+                      : "cursor-pointer border-rule hover:border-ink/40 hover:"
                   }
                 `}
               >
@@ -229,7 +229,7 @@ export function CompareScreen({
               duration-150
               ${
                 canCompare
-                  ? "cursor-pointer border-orange-700 bg-orange-700 text-white hover:opacity-90 active:scale-[0.98]"
+                  ? "cursor-pointer border-ink bg-ink text-ground hover:opacity-90 active:scale-[0.98]"
                   : "cursor-not-allowed border-rule bg-surface text-muted opacity-60"
               }
             `}

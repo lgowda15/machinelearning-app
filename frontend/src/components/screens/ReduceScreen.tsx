@@ -103,7 +103,7 @@ function ChoiceButton({
       aria-pressed={selected}
       disabled={disabled}
       onClick={onClick}
-      className={`min-w-64 cursor-pointer rounded-panel border border-orange-700 bg-orange-700 px-5 py-2.5 text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 ${selected ? "ring-2 ring-signal ring-offset-2" : ""}`}
+      className={`min-w-64 cursor-pointer rounded-panel border border-ink bg-ink px-5 py-2.5 text-sm font-medium text-ground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 ${selected ? "ring-2 ring-signal ring-offset-2" : ""}`}
     >
       {selected && <span aria-hidden="true">✓ </span>}
       {children}

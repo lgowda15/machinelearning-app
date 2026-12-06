@@ -5,7 +5,7 @@ interface DropzoneProps {
   loading: boolean;
   fileName?: string;
   // Stretch to the height of its flex parent instead of the default
-  // min-h-44 -- Upload screen 1's left column, a full-height drop target.
+  // min-h-56 -- Upload screen 1's left column, a full-height drop target.
   fill?: boolean;
 }
 
@@ -57,67 +57,39 @@ export function Dropzone({
       className={`
         relative
         flex
-        ${fill ? "h-full" : "min-h-44"}
+        ${fill ? "h-full" : "min-h-56"}
         flex-col
         items-center
         justify-center
         gap-3
-        rounded-panel
+        rounded-none
         border-2
         border-dashed
         px-6
         py-8
         text-center
-        transition-all
-        duration-150
         ${
           loading
-            ? "cursor-not-allowed border-rule bg-ground opacity-70"
+            ? "cursor-not-allowed border-rule bg-surface-alt opacity-70"
             : isDragging
-              ? "border-signal bg-ground shadow-sm"
+              ? "border-accent bg-surface-alt"
               : hasFile
-                ? "border-signal/60 bg-ground"
-                : "border-rule bg-surface hover:border-ink/40 hover:bg-ground"
+                ? "border-ink bg-surface-alt"
+                : "border-ink bg-surface-alt hover:border-accent"
         }
       `}
     >
-      {/* Upload icon / status */}
-      <div
-        className={`
-          flex
-          h-12
-          w-12
-          items-center
-          justify-center
-          rounded-full
-          border
-          font-mono
-          text-sm
-          transition-colors
-          ${
-            loading
-              ? "border-rule text-muted"
-              : isDragging || hasFile
-                ? "border-signal text-signal"
-                : "border-rule text-muted"
-          }
-        `}
-      >
+      <div className="font-serif text-[56px] leading-none text-ink">
         {loading ? "…" : hasFile ? "✓" : "↑"}
       </div>
 
-      {/* Main action */}
       <div>
         <label
           htmlFor={inputId}
           className={`
-            text-sm
+            text-[28px]
             font-medium
-            ${
-              loading
-                ? "cursor-not-allowed text-muted"
-                : "cursor-pointer text-ink hover:text-signal"
-            }
+            ${loading ? "cursor-not-allowed text-muted" : "cursor-pointer text-ink hover:text-accent"}
           `}
         >
           {loading
@@ -129,17 +101,10 @@ export function Dropzone({
                 : "Drop a CSV file or click to browse"}
         </label>
 
-        {!loading && hasFile && (
-          <p className="mt-1 text-xs text-signal">
-            File selected
-          </p>
-        )}
+        {!loading && hasFile && <p className="mt-1 text-[24px] text-muted">File selected</p>}
       </div>
 
-      {/* File requirements */}
-      <span className="font-mono text-[10px] uppercase tracking-wide text-muted">
-        CSV · 50+ rows · ≤100 columns
-      </span>
+      <span className="font-mono text-[24px] text-muted">CSV · 50+ rows · ≤100 columns</span>
 
       <input
         id={inputId}

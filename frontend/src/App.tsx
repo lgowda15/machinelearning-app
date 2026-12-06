@@ -26,7 +26,7 @@ const MODEL_SELECTION_INDEX = STEPS.findIndex((s) => s.id === "model-selection")
 function NoDatasetNotice() {
   return (
     <ScreenPanel>
-      <p className="text-sm text-muted">
+      <p className="text-[28px] text-muted">
         Upload a dataset or load a sample first.
       </p>
     </ScreenPanel>

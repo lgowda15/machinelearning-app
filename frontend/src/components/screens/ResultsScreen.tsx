@@ -160,7 +160,7 @@ function ResultPanel({
         border
         border-rule
         bg-surface
-        shadow-sm
+        
       `}
     >
       {/* Model header */}

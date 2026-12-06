@@ -7,8 +7,8 @@ const SCALE_CLASSES = [
   "bg-scale-1 text-ink",
   "bg-scale-2 text-ink",
   "bg-scale-3 text-ink",
-  "bg-scale-4 text-white",
-  "bg-scale-5 text-white",
+  "bg-scale-4 text-ground",
+  "bg-scale-5 text-ground",
 ] as const;
 
 /** A cell's magnitude relative to its own row's max -- normalized per row

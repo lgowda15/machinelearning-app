@@ -9,16 +9,19 @@ interface MetricsListProps {
   omit?: string[];
 }
 
-/** Screen 5's metrics block (frontend.md): mono, labelled, at the top of
- * every result panel, above the type-appropriate chart. */
+/** Screen 5's metrics block (frontend.md): labelled, at the top of every
+ * result panel. Labels are muted mono, values are serif with lining
+ * tabular figures (DESIGN.md SS1/SS2). */
 export function MetricsList({ metrics, omit = [] }: MetricsListProps) {
   const entries = Object.entries(metrics).filter(([key]) => !omit.includes(key));
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-mono text-xs">
+    <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-6 gap-y-1">
       {entries.map(([key, value]) => (
         <Fragment key={key}>
-          <dt className="text-muted">{key}</dt>
-          <dd className="text-ink">{formatMetricValue(value)}</dd>
+          <dt className="font-mono text-[24px] text-muted">{key}</dt>
+          <dd className="font-serif text-[40px] leading-tight font-medium text-ink">
+            {formatMetricValue(value)}
+          </dd>
         </Fragment>
       ))}
     </dl>

@@ -192,13 +192,13 @@ export function TrainingScreen({
                       cursor-pointer
                       rounded-panel
                       border
-                      border-orange-700
-                      bg-orange-700
+                      border-ink
+                      bg-ink
                       px-5
                       py-2.5
                       text-sm
                       font-medium
-                      text-white
+                      text-ground
                       transition-all
                       duration-150
                       hover:opacity-90
@@ -286,7 +286,7 @@ function ModelTrainingCard({
           isDone
             ? `${typeBorderClass(model.model_type)}`
             : isTraining
-              ? "border-signal shadow-sm"
+              ? "border-signal "
               : "border-rule"
         }
       `}

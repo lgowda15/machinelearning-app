@@ -234,7 +234,7 @@ export function PredictScreen({
                 duration-150
                 ${
                   mode === "csv"
-                    ? "bg-surface text-ink shadow-sm"
+                    ? "bg-surface text-ink "
                     : "text-muted hover:text-ink"
                 }
               `}
@@ -257,7 +257,7 @@ export function PredictScreen({
                 duration-150
                 ${
                   mode === "manual"
-                    ? "bg-surface text-ink shadow-sm"
+                    ? "bg-surface text-ink "
                     : "text-muted hover:text-ink"
                 }
               `}
@@ -323,7 +323,7 @@ export function PredictScreen({
                     duration-150
                     ${
                       canPredictCsv
-                        ? "cursor-pointer border-orange-700 bg-orange-700 text-white hover:opacity-90 active:scale-[0.98]"
+                        ? "cursor-pointer border-ink bg-ink text-ground hover:opacity-90 active:scale-[0.98]"
                         : "cursor-not-allowed border-rule bg-ground text-muted opacity-60"
                     }
                   `}
@@ -471,7 +471,7 @@ export function PredictScreen({
                     duration-150
                     ${
                       !loading
-                        ? "cursor-pointer border-orange-700 bg-orange-700 text-white hover:opacity-90 active:scale-[0.98]"
+                        ? "cursor-pointer border-ink bg-ink text-ground hover:opacity-90 active:scale-[0.98]"
                         : "cursor-not-allowed border-rule bg-ground text-muted opacity-60"
                     }
                   `}
