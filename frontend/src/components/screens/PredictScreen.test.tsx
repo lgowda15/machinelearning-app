@@ -181,7 +181,8 @@ describe("PredictScreen", () => {
     await user.click(screen.getByRole("button", { name: "Predict" }));
 
     await waitFor(() => expect(POST).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText("1 prediction")).toBeInTheDocument();
+    expect(await screen.findByTestId("prediction-headline")).toHaveTextContent("1");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
   it("fills the form from a real test row, then the next one on a second click", async () => {
@@ -214,5 +215,101 @@ describe("PredictScreen", () => {
     await user.click(screen.getByRole("button", { name: "Enter values" }));
     await user.click(screen.getByRole("button", { name: "Fill with a test row" }));
     expect(await screen.findByText(/No test rows/)).toBeInTheDocument();
+  });
+
+  it("makes a filled test row's prediction the hero, with per-class probabilities and the actual label", async () => {
+    const user = userEvent.setup();
+    POST.mockClear();
+    GET.mockReset().mockResolvedValueOnce({
+      data: { index: 0, n_test_rows: 20, values: { a: 1.5, b: 2 }, actual: "malignant" },
+    });
+    POST.mockResolvedValueOnce({
+      data: {
+        training_id: "t1",
+        model_key: "logistic_regression",
+        model_type: "classifier",
+        n_samples: 1,
+        predictions: ["benign"],
+        probabilities: [[1, 0]],
+        class_labels: ["benign", "malignant"],
+      },
+      error: undefined,
+    });
+
+    render(<Harness profile={profile} trainingResults={trainingResults} />);
+    await user.click(screen.getByRole("button", { name: "Enter values" }));
+    await user.click(screen.getByRole("button", { name: "Fill with a test row" }));
+    await waitFor(() => expect(screen.getByLabelText(/^01\s*a$/)).toHaveValue(1.5));
+    await user.click(screen.getByRole("button", { name: "Predict" }));
+
+    expect(await screen.findByTestId("prediction-headline")).toHaveTextContent("benign");
+    expect(screen.getByText("benign 100% · malignant 0%")).toBeInTheDocument();
+    expect(screen.getByText(/Actual:/)).toHaveTextContent("Actual: malignant");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("drops 'Actual' once the row is edited by hand", async () => {
+    const user = userEvent.setup();
+    POST.mockClear();
+    GET.mockReset().mockResolvedValueOnce({
+      data: { index: 0, n_test_rows: 20, values: { a: 1.5, b: 2 }, actual: "malignant" },
+    });
+    POST.mockResolvedValueOnce({
+      data: {
+        training_id: "t1",
+        model_key: "logistic_regression",
+        model_type: "classifier",
+        n_samples: 1,
+        predictions: ["benign"],
+        probabilities: [[0.7, 0.3]],
+        class_labels: ["benign", "malignant"],
+      },
+      error: undefined,
+    });
+
+    render(<Harness profile={profile} trainingResults={trainingResults} />);
+    await user.click(screen.getByRole("button", { name: "Enter values" }));
+    await user.click(screen.getByRole("button", { name: "Fill with a test row" }));
+    await waitFor(() => expect(screen.getByLabelText(/^01\s*a$/)).toHaveValue(1.5));
+    await user.type(screen.getByLabelText(/^01\s*a$/), "9");
+    await user.click(screen.getByRole("button", { name: "Predict" }));
+
+    expect(await screen.findByTestId("prediction-headline")).toHaveTextContent("benign");
+    expect(screen.queryByText(/Actual:/)).not.toBeInTheDocument();
+  });
+
+  it("shows a regressor's number as the hero", async () => {
+    const user = userEvent.setup();
+    POST.mockClear();
+    POST.mockResolvedValueOnce({
+      data: {
+        training_id: "t1",
+        model_key: "logistic_regression",
+        model_type: "regressor",
+        n_samples: 1,
+        predictions: [151.2345],
+        probabilities: null,
+      },
+      error: undefined,
+    });
+    render(<Harness profile={profile} trainingResults={trainingResults} />);
+    await user.click(screen.getByRole("button", { name: "Enter values" }));
+    await user.type(screen.getByLabelText(/^01\s*a$/), "1");
+    await user.type(screen.getByLabelText(/^02\s*b$/), "2");
+    await user.click(screen.getByRole("button", { name: "Predict" }));
+    expect(await screen.findByTestId("prediction-headline")).toHaveTextContent("151.23");
+  });
+
+  it("says plainly that DBSCAN and hierarchical clustering can't predict new rows", () => {
+    const clusterResults: TrainResponse = {
+      ...trainingResults,
+      results: [
+        { ...trainingResults.results[0], model_key: "dbscan", model_name: "DBSCAN", model_type: "clusterer" },
+      ],
+    };
+    render(<Harness profile={profile} trainingResults={clusterResults} />);
+    expect(screen.getByText(/DBSCAN can't predict new rows/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Predict" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Enter values" })).not.toBeInTheDocument();
   });
 });
