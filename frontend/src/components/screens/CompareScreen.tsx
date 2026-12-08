@@ -82,7 +82,10 @@ export function CompareScreen({ trainingResults, comparisonState }: CompareScree
       const { lo } = axisFor(vals);
       return `The axis in Fig. 5 starts at ${Number(lo.toFixed(4))} to show the gaps; they are small.`;
     }
-    return "Each row has its own axis and none starts at zero, so gaps look larger than they are.";
+    const offZero = r.some((row) => axisFor(Object.values(row.values)).lo !== 0);
+    return offZero
+      ? "Each row has its own axis, and some do not start at zero, so gaps look larger than they are."
+      : "Each row has its own axis.";
   };
 
   const rowsPerTest = nTest ? Math.round(0.01 * nTest) : null;
