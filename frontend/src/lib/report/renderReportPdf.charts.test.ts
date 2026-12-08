@@ -12,6 +12,7 @@ interface SeenSvg {
   shapes: number;
   width: number;
   height: number;
+  viewBox: string | null;
 }
 const seen: SeenSvg[] = [];
 
@@ -25,6 +26,7 @@ vi.mock("svg2pdf.js", async (importOriginal) => {
         shapes: element.querySelectorAll("path, rect, circle, line, polygon, text").length,
         width: Number(element.getAttribute("width")),
         height: Number(element.getAttribute("height")),
+        viewBox: element.getAttribute("viewBox"),
       });
       return (actual.svg2pdf as (...a: unknown[]) => Promise<unknown>)(element, ...rest);
     },
@@ -111,6 +113,9 @@ describe("renderReportPdf charts", () => {
       expect(seen[0].shapes).toBeGreaterThan(0);
       expect(seen[0].width).toBeGreaterThan(0);
       expect(seen[0].height).toBeGreaterThan(0);
+      // svg2pdf scales a chart to its slot by its viewBox; without one a chart
+      // is drawn at 1:1 and runs off the page.
+      expect(seen[0].viewBox).toBe(`0 0 ${seen[0].width} ${seen[0].height}`);
     },
   );
 

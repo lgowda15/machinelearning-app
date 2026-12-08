@@ -16,8 +16,8 @@ import type { ChartSpec, ReportModel } from "./types";
 const PAGE_MARGIN = 40;
 const CHART_WIDTH = 460;
 const CHART_HEIGHT = 220;
-const DENDROGRAM_CAPTURE_WIDTH = 900;
-const DENDROGRAM_CAPTURE_HEIGHT = 320;
+const DENDROGRAM_CAPTURE_WIDTH = 700;
+const DENDROGRAM_CAPTURE_HEIGHT = 260;
 
 /**
  * Assembles the PDF report from an already-built `ReportModel`. Dynamically
@@ -102,6 +102,12 @@ export async function renderReportPdf(model: ReportModel): Promise<Blob> {
       cursorY += renderHeight + 16;
     } finally {
       captured.release();
+    }
+
+    // Recharts' legend is HTML, not part of the captured <svg>, so say which
+    // bar is which class in words.
+    if (spec.kind === "shap-values" && spec.classLabels.length > 1) {
+      paragraph(`Bars within each feature follow the class order: ${spec.classLabels.join(", ")}.`);
     }
   }
 
@@ -235,7 +241,7 @@ function chartElement(spec: ChartSpec, width: number, height: number) {
         ...common,
       });
     case "dendrogram":
-      return createElement(DendrogramChart, { linkageMatrix: spec.linkageMatrix });
+      return createElement(DendrogramChart, { linkageMatrix: spec.linkageMatrix, width, height });
     default:
       throw new Error(`renderChart: unreachable chart kind "${(spec as ChartSpec).kind}"`);
   }

@@ -35,7 +35,7 @@ export function ShapValuesChart({
   classLabels,
   width,
   height,
-  className = "h-[340px]",
+  className = "min-h-0 flex-1",
 }: ShapValuesChartProps) {
   const is3D = Array.isArray(shapValues[0]?.[0]);
   const nFeatures = is3D ? (shapValues as number[][][])[0].length : (shapValues as number[][])[0].length;
@@ -75,7 +75,7 @@ export function ShapValuesChart({
   const tick = axisTick(width !== undefined);
 
   return (
-    <div>
+    <div className="flex h-full min-h-0 flex-col">
       <ChartFrame className={className} width={width} height={height}>
         <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 16, left: 4, bottom: 4 }}>
           <CartesianGrid {...GRID} horizontal={false} vertical />
@@ -94,7 +94,7 @@ export function ShapValuesChart({
           ))}
         </BarChart>
       </ChartFrame>
-      <p className="mt-1 text-[24px] text-muted">
+      <p className="mt-1 shrink-0 text-[24px] text-muted">
         Mean |SHAP value| across {nSamples} test samples
         {nClasses > 1 ? `, ${nClasses} classes` : ""}. Top feature: {topFeature?.feature as string}.
       </p>

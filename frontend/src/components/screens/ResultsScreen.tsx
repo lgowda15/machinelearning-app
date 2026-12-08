@@ -303,7 +303,6 @@ function fig4Options(result: TrainedModelResponse): Fig4Option[] {
             shapValues={data.shap_values as ShapValues}
             featureNames={Array.from({ length: result.n_features }, (_, i) => featureName(`feature_${i}`))}
             classLabels={(m.labels as string[] | undefined) ?? []}
-            className="h-full"
           />
         ),
       });
@@ -313,7 +312,6 @@ function fig4Options(result: TrainedModelResponse): Fig4Option[] {
         label: "Dendrogram",
         title: "How the samples merge",
         node: <DendrogramChart linkageMatrix={data.linkage_matrix as LinkageMatrix} />,
-        scroll: true,
       });
     } else {
       options.push({ id: "other", label: "Model output", title: "Model-specific output", node: <VisualizationDump data={data} /> });

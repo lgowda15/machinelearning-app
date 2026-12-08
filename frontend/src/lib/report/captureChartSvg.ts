@@ -42,7 +42,7 @@ export function captureChartSvg(element: ReactElement, width: number, height: nu
       root.render(element);
     });
 
-    const svg = container.querySelector("svg");
+    const svg = chartSurface(container);
     if (!svg) {
       throw new Error("captureChartSvg: the chart element did not render an <svg>");
     }
@@ -62,6 +62,14 @@ export function captureChartSvg(element: ReactElement, width: number, height: nu
     release();
     throw err;
   }
+}
+
+/** The chart's own <svg>. A Recharts legend is HTML holding small icon <svg>s
+ * that can come first in the document, so take the largest top-level one. */
+function chartSurface(container: Element): SVGSVGElement | null {
+  const area = (s: SVGSVGElement) => (Number(s.getAttribute("width")) || 0) * (Number(s.getAttribute("height")) || 0);
+  const topLevel = Array.from(container.querySelectorAll("svg")).filter((s) => !s.parentElement?.closest("svg"));
+  return topLevel.sort((a, b) => area(b) - area(a))[0] ?? null;
 }
 
 /** Marks and text a chart draws; an `<svg>` holding only `<defs>`/`<g>` is blank. */
