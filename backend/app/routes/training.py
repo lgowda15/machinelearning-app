@@ -177,6 +177,12 @@ def train(request: TrainRequest) -> TrainResponse:
         fitted=split.fitted,
         results=results,
         test_rows=split.X_test_raw,
+        test_targets=split.y_test.tolist() if split.y_test is not None else None,
+        class_labels=(
+            [str(label) for label in sorted(set(split.y_train.tolist()))]
+            if record.data_type == "classification" and split.y_train is not None
+            else None
+        ),
     )
 
     return TrainResponse(
@@ -212,4 +218,5 @@ def get_test_row(training_id: str, index: int = 0) -> TestRowResponse:
         )
     position = index % len(rows)
     values = json.loads(rows.iloc[position].to_json())
-    return TestRowResponse(index=position, n_test_rows=len(rows), values=values)
+    actual = record.test_targets[position] if record.test_targets is not None else None
+    return TestRowResponse(index=position, n_test_rows=len(rows), values=values, actual=actual)

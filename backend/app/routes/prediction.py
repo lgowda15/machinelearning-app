@@ -83,4 +83,11 @@ async def predict(
         n_samples=X_new.shape[0],
         predictions=predictions.tolist(),
         probabilities=probabilities.tolist() if probabilities is not None else None,
+        class_labels=(
+            record.class_labels
+            if probabilities is not None
+            and record.class_labels is not None
+            and len(record.class_labels) == probabilities.shape[1]
+            else None
+        ),
     )

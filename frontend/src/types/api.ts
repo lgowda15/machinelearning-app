@@ -515,6 +515,8 @@ export interface components {
             predictions: unknown[];
             /** Probabilities */
             probabilities?: number[][] | null;
+            /** Class Labels */
+            class_labels?: string[] | null;
         };
         /** RegistryResponse */
         RegistryResponse: {
@@ -557,6 +559,8 @@ export interface components {
             values: {
                 [key: string]: unknown;
             };
+            /** Actual */
+            actual?: unknown;
         };
         /** TrainRequest */
         TrainRequest: {

@@ -54,3 +54,5 @@ class TestRowResponse(BaseModel):
     index: int
     n_test_rows: int
     values: dict[str, Any]
+    # The row's true target (class label or number); None when there is no target.
+    actual: Any = None
