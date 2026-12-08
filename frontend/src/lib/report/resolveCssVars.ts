@@ -1,4 +1,10 @@
-const COLOR_VAR_PATTERN = /var\((--color-[a-z0-9-]+)\)/gi;
+const COLOR_VAR_PATTERN = /var\((--(?:color|font)-[a-z0-9-]+)\)/gi;
+
+const FONT_FALLBACK: Record<string, string> = {
+  "--font-mono": "monospace",
+  "--font-serif": "serif",
+  "--font-sans": "sans-serif",
+};
 
 /**
  * Replaces every `var(--color-*)` occurrence in a captured `<svg>`'s
@@ -15,7 +21,9 @@ export function resolveCssVars(svg: SVGElement, styleSource: Element = document.
   function resolveValue(varName: string): string {
     const cached = resolved.get(varName);
     if (cached !== undefined) return cached;
-    const value = computed.getPropertyValue(varName).trim();
+    // An unresolved font variable would reach svg2pdf's font parser as
+    // `var(...)` and throw; a generic family always parses.
+    const value = computed.getPropertyValue(varName).trim() || (FONT_FALLBACK[varName] ?? "");
     resolved.set(varName, value);
     return value;
   }
@@ -26,7 +34,7 @@ export function resolveCssVars(svg: SVGElement, styleSource: Element = document.
 
   function walk(el: Element): void {
     for (const attr of Array.from(el.attributes)) {
-      if (attr.value.includes("var(--color-")) {
+      if (attr.value.includes("var(--")) {
         el.setAttribute(attr.name, rewrite(attr.value));
       }
     }

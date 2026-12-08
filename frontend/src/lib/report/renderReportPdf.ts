@@ -84,21 +84,25 @@ export async function renderReportPdf(model: ReportModel): Promise<Blob> {
     const captureHeight = spec.kind === "dendrogram" ? DENDROGRAM_CAPTURE_HEIGHT : CHART_HEIGHT;
     const captured = captureChartSvg(chartElement(spec, captureWidth, captureHeight), captureWidth, captureHeight);
 
-    const renderWidth = pageWidth - PAGE_MARGIN * 2;
-    const renderHeight = (renderWidth / captured.width) * captured.height;
+    try {
+      const renderWidth = pageWidth - PAGE_MARGIN * 2;
+      const renderHeight = (renderWidth / captured.width) * captured.height;
 
-    ensureSpace(renderHeight + 24);
-    doc.setFontSize(10);
-    doc.text(spec.title, PAGE_MARGIN, cursorY);
-    cursorY += 14;
+      ensureSpace(renderHeight + 24);
+      doc.setFontSize(10);
+      doc.text(spec.title, PAGE_MARGIN, cursorY);
+      cursorY += 14;
 
-    await svg2pdf(captured.element, doc, {
-      x: PAGE_MARGIN,
-      y: cursorY,
-      width: renderWidth,
-      height: renderHeight,
-    });
-    cursorY += renderHeight + 16;
+      await svg2pdf(captured.element, doc, {
+        x: PAGE_MARGIN,
+        y: cursorY,
+        width: renderWidth,
+        height: renderHeight,
+      });
+      cursorY += renderHeight + 16;
+    } finally {
+      captured.release();
+    }
   }
 
   // -- Summary --------------------------------------------------------------

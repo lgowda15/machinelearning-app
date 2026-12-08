@@ -7,15 +7,19 @@ export interface CapturedSvg {
   element: SVGSVGElement;
   width: number;
   height: number;
+  /** Unmounts the chart and removes its container. Call once svg2pdf is done. */
+  release: () => void;
 }
 
 /**
  * Renders a chart component off-screen at fixed pixel dimensions and
  * returns its rendered `<svg>` with every `var(--color-*)` already resolved
  * to a literal value. `flushSync` guarantees the DOM is fully painted
- * before the `<svg>` is read out of the detached container -- a plain
- * `root.render()` doesn't (docs/plans/pdf-report.md's `captureChartSvg`
- * design decision).
+ * before the `<svg>` is read -- a plain `root.render()` doesn't.
+ *
+ * The container stays in the document until the caller calls `release()`.
+ * svg2pdf.js reads computed styles and geometry from the live element; a
+ * detached `<svg>` gives it nothing, and every chart came out blank in the PDF.
  */
 export function captureChartSvg(element: ReactElement, width: number, height: number): CapturedSvg {
   const container = document.createElement("div");
@@ -28,6 +32,11 @@ export function captureChartSvg(element: ReactElement, width: number, height: nu
 
   const root = createRoot(container);
 
+  const release = () => {
+    root.unmount();
+    container.remove();
+  };
+
   try {
     flushSync(() => {
       root.render(element);
@@ -37,6 +46,9 @@ export function captureChartSvg(element: ReactElement, width: number, height: nu
     if (!svg) {
       throw new Error("captureChartSvg: the chart element did not render an <svg>");
     }
+    if (!hasDrawing(svg)) {
+      throw new Error("captureChartSvg: the chart rendered an empty <svg>");
+    }
 
     resolveCssVars(svg);
 
@@ -44,9 +56,19 @@ export function captureChartSvg(element: ReactElement, width: number, height: nu
       element: svg,
       width: Number(svg.getAttribute("width")) || width,
       height: Number(svg.getAttribute("height")) || height,
+      release,
     };
-  } finally {
-    root.unmount();
-    container.remove();
+  } catch (err) {
+    release();
+    throw err;
   }
+}
+
+/** Marks and text a chart draws; an `<svg>` holding only `<defs>`/`<g>` is blank. */
+const DRAWING = "path, rect, circle, line, polygon, polyline, ellipse, text";
+
+export function hasDrawing(svg: Element): boolean {
+  // A <clipPath><rect> is plumbing, not a mark: Recharts emits one even for a
+  // chart with no data.
+  return Array.from(svg.querySelectorAll(DRAWING)).some((el) => !el.closest("defs, clipPath"));
 }
