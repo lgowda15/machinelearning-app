@@ -557,7 +557,7 @@ function PredictionHero({
   const size = headline.length > 14 ? 64 : headline.length > 9 ? 88 : 128;
 
   return (
-    <section aria-label="Prediction" className="flex min-h-0 flex-1 flex-col justify-center gap-6">
+    <section aria-label="Prediction" className="flex min-h-0 flex-1 flex-col justify-center gap-6 pl-6">
       <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
         <div
           data-testid="prediction-headline"
