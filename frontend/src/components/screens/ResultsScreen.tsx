@@ -186,8 +186,9 @@ function Figures({ result }: { result: TrainedModelResponse }) {
       </Figure>
       {active && (
         <Figure n={4} title={active.title} caption={active.caption}>
+         <div className="flex h-full min-h-0 flex-col">
           {options.length > 1 && (
-            <div role="tablist" aria-label="Figure" className="mb-2 flex gap-8">
+            <div role="tablist" aria-label="Figure" className="mb-2 flex shrink-0 gap-8">
               {options.map((o, i) => (
                 <button
                   key={o.id}
@@ -205,10 +206,11 @@ function Figures({ result }: { result: TrainedModelResponse }) {
             </div>
           )}
           {active.scroll ? (
-            <div className="h-[330px] overflow-auto border border-rule">{active.node}</div>
+            <div className="min-h-0 flex-1 overflow-auto border border-rule">{active.node}</div>
           ) : (
-            active.node
+            <div className="min-h-0 flex-1">{active.node}</div>
           )}
+         </div>
         </Figure>
       )}
     </div>
@@ -231,7 +233,7 @@ function typeFigure(result: TrainedModelResponse): { title: string; node: ReactN
       if (!plot) return { title: "Cluster scatter", node: <NoChart reason="No cluster scatter data returned for this run." /> };
       return {
         title: clusterCaption(plot.labels),
-        node: <ClusterScatterChart points={plot.points} labels={plot.labels} className="h-[330px]" />,
+        node: <ClusterScatterChart points={plot.points} labels={plot.labels} className="h-full" />,
         caption: "Marker shapes distinguish clusters; a cross marks noise (-1).",
       };
     }
@@ -240,7 +242,7 @@ function typeFigure(result: TrainedModelResponse): { title: string; node: ReactN
       if (!plot) return { title: "Predicted against actual", node: <NoChart reason="No predicted-vs-actual data returned for this run." /> };
       return {
         title: `Predicted against actual on ${plot.y_true.length} test rows`,
-        node: <PredictedVsActualChart yTrue={plot.y_true} yPred={plot.y_pred} className="h-[330px]" />,
+        node: <PredictedVsActualChart yTrue={plot.y_true} yPred={plot.y_pred} className="h-full" />,
         caption: "The dashed line marks a perfect prediction.",
       };
     }
@@ -248,7 +250,7 @@ function typeFigure(result: TrainedModelResponse): { title: string; node: ReactN
       const ratios = m.explained_variance_ratio as (number | null)[];
       return {
         title: "Variance carried by each component",
-        node: <VariancePlotChart explainedVarianceRatio={ratios} className="h-[330px]" />,
+        node: <VariancePlotChart explainedVarianceRatio={ratios} className="h-full" />,
         caption: varianceCaption(ratios),
       };
     }
@@ -276,7 +278,7 @@ function fig4Options(result: TrainedModelResponse): Fig4Option[] {
       id: "importance",
       label: "Feature importance",
       title: top ? `${top[0]} carries the most weight` : "Feature importance",
-      node: <FeatureImportanceChart featureImportance={named} className="h-[340px]" />,
+      node: <FeatureImportanceChart featureImportance={named} className="h-full" />,
     });
   }
 
@@ -301,7 +303,7 @@ function fig4Options(result: TrainedModelResponse): Fig4Option[] {
             shapValues={data.shap_values as ShapValues}
             featureNames={Array.from({ length: result.n_features }, (_, i) => featureName(`feature_${i}`))}
             classLabels={(m.labels as string[] | undefined) ?? []}
-            className="h-[340px]"
+            className="h-full"
           />
         ),
       });

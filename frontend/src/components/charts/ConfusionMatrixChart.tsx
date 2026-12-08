@@ -13,15 +13,16 @@ export function ConfusionMatrixChart({ confusionMatrix, labels }: ConfusionMatri
   const n = confusionMatrix.length;
   const max = Math.max(...confusionMatrix.flat(), 1);
 
-  // Cells shrink with the class count so the grid stays inside its figure.
-  const cellHeight = Math.max(36, Math.min(118, Math.floor(380 / n) - 6));
+  // The table fills its figure and the rows share the height; 36px is the
+  // least a row may shrink to for a many-class matrix.
+  const minCellHeight = 36;
   const countSize = n <= 2 ? 76 : n <= 4 ? 52 : n <= 6 ? 36 : 24;
 
   return (
-    <div>
+    <div className="h-full">
       <table
         className="w-full border-separate text-center text-[24px]"
-        style={{ borderSpacing: 6, tableLayout: "fixed" }}
+        style={{ borderSpacing: 6, tableLayout: "fixed", height: "100%" }}
       >
         <colgroup>
           <col style={{ width: 190 }} />
@@ -55,7 +56,7 @@ export function ConfusionMatrixChart({ confusionMatrix, labels }: ConfusionMatri
                       background: rampColor(t),
                       color: t >= 0.5 ? "var(--color-ground)" : "var(--color-ink)",
                       fontSize: countSize,
-                      height: cellHeight,
+                      height: minCellHeight,
                     }}
                   >
                     {count}
