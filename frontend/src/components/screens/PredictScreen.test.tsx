@@ -300,7 +300,7 @@ describe("PredictScreen", () => {
     expect(await screen.findByTestId("prediction-headline")).toHaveTextContent("151.23");
   });
 
-  it("says plainly that DBSCAN and hierarchical clustering can't predict new rows", () => {
+  it("lets DBSCAN predict new rows (Group 9 assigns each row to its nearest core point)", () => {
     const clusterResults: TrainResponse = {
       ...trainingResults,
       results: [
@@ -308,8 +308,8 @@ describe("PredictScreen", () => {
       ],
     };
     render(<Harness profile={profile} trainingResults={clusterResults} />);
-    expect(screen.getByText(/DBSCAN can't predict new rows/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Predict" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Enter values" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/can't predict new rows/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Predict" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Enter values" })).toBeInTheDocument();
   });
 });

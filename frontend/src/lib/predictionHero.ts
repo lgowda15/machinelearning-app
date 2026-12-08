@@ -1,10 +1,3 @@
-/** Clusterers whose models only label the rows they were trained on. */
-const NO_NEW_ROWS = new Set(["dbscan", "hierarchical_clustering"]);
-
-export function canPredictNewRows(modelKey: string): boolean {
-  return !NO_NEW_ROWS.has(modelKey);
-}
-
 /** The prediction as one short headline: a class name, a number, or a cluster. */
 export function formatHeroValue(value: unknown, modelType: string): string {
   if (typeof value === "number") {

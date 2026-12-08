@@ -12,7 +12,7 @@ import {
   type ColumnMismatch,
 } from "../../lib/columns";
 import { formatPredictionValue } from "../../lib/format";
-import { canPredictNewRows, formatHeroValue, formatProbabilityLine } from "../../lib/predictionHero";
+import { formatHeroValue, formatProbabilityLine } from "../../lib/predictionHero";
 import type { usePrediction } from "../../hooks/usePrediction";
 import type { DataProfileResponse } from "../../hooks/useDataset";
 import type { components } from "../../types/api";
@@ -200,8 +200,6 @@ export function PredictScreen({
   const canPredictCsv =
     !!file && !mismatch && !loading;
 
-  const selectedModel = trainingResults.results.find((m) => m.model_key === modelKey);
-  const cannotPredict = !canPredictNewRows(modelKey);
 
   return (
     <ScreenPanel>
@@ -253,16 +251,8 @@ export function PredictScreen({
             </select>
           </section>
 
-          {cannotPredict && (
-            <p className="m-0 text-[28px] leading-[1.4] text-ink">
-              {selectedModel?.model_name ?? "This model"} can't predict new rows. It only labels the rows it was
-              trained on, so there is nothing to score here. Pick another model above, or go back to Results to see
-              its clusters.
-            </p>
-          )}
-
           {/* Input mode toggle */}
-          {!cannotPredict && <div className="grid shrink-0 grid-cols-2 gap-2 rounded-none border border-rule bg-ground p-1.5">
+          <div className="grid shrink-0 grid-cols-2 gap-2 rounded-none border border-rule bg-ground p-1.5">
             <button
               type="button"
               aria-pressed={mode === "csv"}
@@ -308,10 +298,10 @@ export function PredictScreen({
             >
               Enter values
             </button>
-          </div>}
+          </div>
 
           {/* CSV mode */}
-          {cannotPredict ? null : mode === "csv" ? (
+          {mode === "csv" ? (
             <div className="flex min-h-0 flex-1 flex-col gap-3">
               <div className="min-h-0 flex-1">
                 <Dropzone
@@ -524,7 +514,7 @@ export function PredictScreen({
 
         {/* Right: results, in place */}
         <div className="flex min-h-0 flex-col">
-          {cannotPredict ? null : result ? (
+          {result ? (
             result.n_samples === 1 ? (
               <PredictionHero result={result} actual={resultActual} />
             ) : (

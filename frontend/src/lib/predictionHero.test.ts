@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canPredictNewRows, formatHeroValue, formatPercent, formatProbabilityLine } from "./predictionHero";
+import { formatHeroValue, formatPercent, formatProbabilityLine } from "./predictionHero";
 
 describe("predictionHero", () => {
   it("labels every class", () => {
@@ -21,11 +21,5 @@ describe("predictionHero", () => {
     expect(formatHeroValue(151.2345, "regressor")).toBe("151.23");
     expect(formatHeroValue(2, "clusterer")).toBe("Cluster 2");
     expect(formatHeroValue(-1, "clusterer")).toBe("Noise");
-  });
-
-  it("knows which clusterers cannot score new rows", () => {
-    expect(canPredictNewRows("dbscan")).toBe(false);
-    expect(canPredictNewRows("hierarchical_clustering")).toBe(false);
-    expect(canPredictNewRows("kmeans")).toBe(true);
   });
 });
