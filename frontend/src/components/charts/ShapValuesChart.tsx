@@ -10,6 +10,8 @@ interface ShapValuesChartProps {
    * types/visualizationData.ts), just the raw per-sample arrays. */
   featureNames: string[];
   classLabels: string[];
+  /** How many features to show (the largest by mean |SHAP|). */
+  limit?: number;
   // Set together only for the PDF report's off-screen capture -- see ChartFrame.
   width?: number;
   height?: number;
@@ -33,6 +35,7 @@ export function ShapValuesChart({
   shapValues,
   featureNames,
   classLabels,
+  limit = 8,
   width,
   height,
   className = "min-h-0 flex-1",
@@ -72,15 +75,16 @@ export function ShapValuesChart({
     .sort((a, b) => (b.__total as number) - (a.__total as number));
 
   const topFeature = rows[0];
+  const shown = rows.slice(0, limit);
   const tick = axisTick(width !== undefined);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <ChartFrame className={className} width={width} height={height}>
-        <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 16, left: 4, bottom: 4 }}>
+        <BarChart data={shown} layout="vertical" margin={{ top: 4, right: 16, left: 4, bottom: 4 }}>
           <CartesianGrid {...GRID} horizontal={false} vertical />
           <XAxis type="number" tick={tick} {...AXIS_BARE} />
-          <YAxis type="category" dataKey="feature" tick={tick} width={width !== undefined ? 90 : 120} {...AXIS_BARE} />
+          <YAxis type="category" dataKey="feature" tick={tick} interval={0} width={width !== undefined ? 90 : 160} {...AXIS_BARE} />
           <Tooltip {...TOOLTIP_STYLE} cursor={CURSOR_BAND} />
           {nClasses > 1 && <Legend wrapperStyle={{ fontSize: width !== undefined ? 10 : 24, fontFamily: "var(--font-mono)" }} />}
           {Array.from({ length: nClasses }, (_, c) => (
@@ -96,7 +100,8 @@ export function ShapValuesChart({
       </ChartFrame>
       <p className="mt-1 shrink-0 text-[24px] text-muted">
         Mean |SHAP value| across {nSamples} test samples
-        {nClasses > 1 ? `, ${nClasses} classes` : ""}. Top feature: {topFeature?.feature as string}.
+        {nClasses > 1 ? `, ${nClasses} classes` : ""}. Top feature: {topFeature?.feature as string}
+        {rows.length > shown.length ? `; the top ${shown.length} of ${rows.length} are shown` : ""}.
       </p>
     </div>
   );

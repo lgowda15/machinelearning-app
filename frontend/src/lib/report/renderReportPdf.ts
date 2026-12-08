@@ -88,7 +88,9 @@ export async function renderReportPdf(model: ReportModel): Promise<Blob> {
       const renderWidth = pageWidth - PAGE_MARGIN * 2;
       const renderHeight = (renderWidth / captured.width) * captured.height;
 
-      ensureSpace(renderHeight + 24);
+      // Keep a SHAP chart and its class note on one page.
+      const classNote = spec.kind === "shap-values" && spec.classLabels.length > 1 ? 24 : 0;
+      ensureSpace(renderHeight + 24 + classNote);
       doc.setFontSize(10);
       doc.text(spec.title, PAGE_MARGIN, cursorY);
       cursorY += 14;
