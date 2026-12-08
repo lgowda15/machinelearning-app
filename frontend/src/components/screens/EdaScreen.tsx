@@ -89,6 +89,8 @@ export function EdaScreen({ profile }: EdaScreenProps) {
                 role="option"
                 aria-selected={isSelected}
                 onClick={() => setSelectedIndex(index)}
+                // The row truncates long names; hovering shows the whole one.
+                title={column.name}
                 className={`flex w-full shrink-0 items-center justify-between border-l-4 py-3 pr-3.5 pl-3 text-left text-[24px] ${
                   isSelected ? "border-l-ink bg-surface-alt font-semibold" : "border-l-transparent font-normal"
                 }`}
@@ -144,7 +146,9 @@ function ColumnDetail({ column }: { column: ColumnSummary }) {
 
   return (
     <div className="flex min-h-0 min-w-0 flex-col gap-[14px]">
-      <h1 className="m-0 truncate font-serif text-[56px] leading-[1.1] font-semibold">{column.name}</h1>
+      <h1 title={column.name} className="m-0 truncate font-serif text-[56px] leading-[1.1] font-semibold">
+        {column.name}
+      </h1>
       <Figure n={2} title={highlight?.title ?? "Distribution"} className="mt-0">
         <DistributionChart column={column} className="h-[318px]" />
       </Figure>
