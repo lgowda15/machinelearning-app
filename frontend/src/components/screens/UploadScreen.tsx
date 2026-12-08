@@ -136,7 +136,11 @@ export function UploadScreen({
 
         <div className="flex min-h-0 flex-col gap-2">
           <div className="font-mono text-[24px] text-muted">Sample datasets</div>
-          {samplesError && <p className="m-0 text-[24px] text-muted">{samplesError.message}</p>}
+          {samplesError ? (
+            <p role="alert" className="m-0 text-[28px] text-ink">
+              {samplesError.message}
+            </p>
+          ) : (
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto border border-rule">
             {(samples ?? []).map((sample) => (
               <button
@@ -158,6 +162,7 @@ export function UploadScreen({
               </button>
             ))}
           </div>
+          )}
         </div>
       </div>
     </ScreenPanel>

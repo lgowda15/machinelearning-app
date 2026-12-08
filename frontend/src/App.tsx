@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ScreenPanel } from "./components/ScreenPanel";
 import { StepShell } from "./components/StepShell";
 import { CompareScreen } from "./components/screens/CompareScreen";
@@ -11,6 +11,7 @@ import { CreditsScreen } from "./components/screens/CreditsScreen";
 import { StartScreen } from "./components/screens/StartScreen";
 import { TrainingScreen } from "./components/screens/TrainingScreen";
 import { UploadScreen } from "./components/screens/UploadScreen";
+import { isUnreachable } from "./api/unreachable";
 import { useComparison } from "./hooks/useComparison";
 import { useDimensionReduction } from "./hooks/useDimensionReduction";
 import { useModels } from "./hooks/useModels";
@@ -55,7 +56,7 @@ function App() {
   // carry, since it describes how the input was provided, not the result.
   const [predictionInputSummary, setPredictionInputSummary] = useState<string | null>(null);
 
-  const { checkCompatibility } = modelsState;
+  const { checkCompatibility, reload: reloadModels } = modelsState;
   const { reset: resetTraining } = trainingState;
   const { reset: resetComparison } = comparisonState;
   const { reset: resetPrediction } = predictionState;
@@ -74,6 +75,14 @@ function App() {
 
   // -1 for the views outside STEPS ("start", "credits" and "reduce").
   const currentStepIndex = STEPS.findIndex((s) => s.id === view);
+
+  // Coming back to the Start screen re-checks the server, so a backend started
+  // after the page loaded clears the "can't reach" line.
+  const leftStart = useRef(false);
+  useEffect(() => {
+    if (view !== "start") leftStart.current = true;
+    else if (leftStart.current) void reloadModels();
+  }, [view, reloadModels]);
 
   const pcaOffered = profile?.pca_offered === true;
   const reductionChoice =
@@ -207,7 +216,13 @@ function App() {
 
   /* Start and Credits fill the stage on their own: no step bar, no action bar. */
   if (view === "start") {
-    return <StartScreen onBegin={() => goToStepIndex(0)} onCredits={() => setView("credits")} />;
+    return (
+      <StartScreen
+        onBegin={() => goToStepIndex(0)}
+        onCredits={() => setView("credits")}
+        serverDown={isUnreachable(modelsState.error)}
+      />
+    );
   }
 
   if (view === "credits") {

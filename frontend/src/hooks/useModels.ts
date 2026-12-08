@@ -24,27 +24,27 @@ export function useModels() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
+  const loadRegistry = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true);
+    setError(null);
+    const { data, error: fetchError } = await apiClient.GET("/api/models/registry", { signal });
+    if (signal?.aborted) return;
+    if (fetchError) {
+      setError(new Error(describeApiError(fetchError)));
+    } else {
+      setModels(data.models);
+    }
+    setLoading(false);
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
-
-    async function loadRegistry() {
-      setLoading(true);
-      setError(null);
-      const { data, error: fetchError } = await apiClient.GET("/api/models/registry", {
-        signal: controller.signal,
-      });
-      if (controller.signal.aborted) return;
-      if (fetchError) {
-        setError(new Error(describeApiError(fetchError)));
-      } else {
-        setModels(data.models);
-      }
-      setLoading(false);
-    }
-
-    loadRegistry();
+    void loadRegistry(controller.signal);
     return () => controller.abort();
-  }, []);
+  }, [loadRegistry]);
+
+  /** Ask again, e.g. when the Start screen is shown after the backend came up. */
+  const reload = useCallback(() => loadRegistry(), [loadRegistry]);
 
   const checkCompatibility = useCallback(async (dataId: string) => {
     setError(null);
@@ -64,5 +64,5 @@ export function useModels() {
     return next;
   }, []);
 
-  return { models, compatibility, loading, error, checkCompatibility };
+  return { models, compatibility, loading, error, checkCompatibility, reload };
 }
