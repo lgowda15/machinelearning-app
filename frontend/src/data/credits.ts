@@ -24,3 +24,9 @@ export const CREDITS: CreditEntry[] = [
   { group: 14, built: "Tested groups 1, 5, 7, 15", members: ["Kaajal P", "Koushik C", "Manu M", "Poorna Shree B S", "Prakalya Ganesh"] },
   { group: 16, built: "Integration · HMM · Naive Bayes", members: ["Ketaki Chakraborty", "Lakshmidevi N G", "Likith S Gowda", "Vinayak Dhongadi"] },
 ];
+
+/** Glue single-letter initials to the word next to them with no-break spaces,
+ * so a name wraps only between words, never as "Lakshmidevi N / G". */
+export function keepInitialsTogether(name: string): string {
+  return name.replace(/(?<=\b[A-Z]) | (?=[A-Z]\b)/g, "\u00A0");
+}

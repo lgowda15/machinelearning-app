@@ -1,4 +1,4 @@
-import { CREDITS } from "../../data/credits";
+import { CREDITS, keepInitialsTogether } from "../../data/credits";
 import { Logo } from "../Logo";
 
 /** Credits page (mockups/01-credits.html): reached only from Start, with a
@@ -28,7 +28,7 @@ export function CreditsScreen({ onBack }: { onBack: () => void }) {
           <div key={c.group} data-testid="credit-card" className="border-t-[3px] border-t-ink px-1 pt-3">
             <div className="font-mono text-[24px] text-accent">Group {c.group}</div>
             <div className="mt-0.5 font-serif text-[26px] leading-[1.15] font-medium">{c.built}</div>
-            <div className="mt-1 text-[24px] leading-[1.25] text-muted">{c.members.join(", ")}</div>
+            <div className="mt-1 text-[24px] leading-[1.25] text-muted">{c.members.map(keepInitialsTogether).join(", ")}</div>
           </div>
         ))}
       </div>
