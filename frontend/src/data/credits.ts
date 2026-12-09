@@ -14,7 +14,7 @@ export const CREDITS: CreditEntry[] = [
   { group: 5, built: "KNN · K-Means · GMM", members: ["Deeksha S D", "Harshita Hegde", "K S Srujan", "Prajwal P Lad", "Reshma S"] },
   { group: 6, built: "Regression", members: ["Aditi B M", "Galam Nikhitha", "P Koushika", "Snehaja Reddy R", "Thrisha P"] },
   { group: 7, built: "CNN", members: ["Akshaya G R", "Chaitra B", "G Krithika", "Madhumitha J", "Yashaswini M N"] },
-  { group: 8, built: "Assigned: HMM · Naive Bayes", members: ["Amulya R Prasad", "Banka Venkata Manikanta Naidu", "M Dhamodharan Nehru", "Sanjay V", "Sujal S Patake"] },
+  { group: 8, built: "HMM · Naive Bayes", members: ["Amulya R Prasad", "Banka Venkata Manikanta Naidu", "M Dhamodharan Nehru", "Sanjay V", "Sujal S Patake"] },
   { group: 9, built: "DBSCAN · Hierarchical", members: ["Anmol Krishna Kulkarni", "Harshitha H", "Md Adil Ahmed", "Neha Singh R", "Nikita Mahadev Patil"] },
   { group: 11, built: "LDA · QDA", members: ["G C Gaurav", "K Vijay Kumar", "Lathika R Shetty", "Pavan Rao K", "Pragna S"] },
   { group: 13, built: "SVM", members: ["Hriday Das", "Samarth Satyanarayan Bhinge", "Udit Divyanshu Singh", "Usha", "Yashaswini D"] },
