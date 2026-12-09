@@ -32,7 +32,9 @@ export function EdaScreen({ profile }: EdaScreenProps) {
 
   // The target is listed first; the centre opens on the first other column,
   // with the target's class split shown in the margin (mockups/02-explore.html).
-  const [selectedIndex, setSelectedIndex] = useState(orderedColumns.length > 1 && orderedColumns[0].is_target ? 1 : 0);
+  // An ID column is listed but never the opening view: its chart says nothing.
+  const firstFeature = orderedColumns.findIndex((c) => !c.is_target && c.role !== "id");
+  const [selectedIndex, setSelectedIndex] = useState(firstFeature >= 0 ? firstFeature : 0);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -99,7 +101,7 @@ export function EdaScreen({ profile }: EdaScreenProps) {
                 <span className="min-w-0 truncate">
                   {column.name}
                   {column.is_target && <span className="ml-2 font-mono text-[24px] text-accent">target</span>}
-                  {column.role === "id" && <span className="ml-2 font-mono text-[24px] text-muted">ID · not used</span>}
+                  {column.role === "id" && <span title="Different in every row: not used for training" className="ml-2 font-mono text-[24px] text-muted">ID</span>}
                   {column.role === "date" && <span className="ml-2 font-mono text-[24px] text-muted">days</span>}
                 </span>
                 <Sparkline

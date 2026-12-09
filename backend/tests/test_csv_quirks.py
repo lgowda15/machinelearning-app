@@ -137,7 +137,7 @@ def test_constant_column_is_kept_and_noted(client):
     r = _upload(client, _csv(df))
     assert r.status_code == 200, r.text
     body = r.json()
-    assert any("'version'" in n and "same value in every row" in n for n in body["notes"])
+    assert any("'version'" in n and "the same in every row" in n for n in body["notes"])
     for model in ("logistic_regression", "lda", "xgboost"):
         _trains(client, body, model)
 

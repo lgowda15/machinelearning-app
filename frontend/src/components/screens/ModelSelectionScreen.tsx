@@ -70,6 +70,14 @@ export function ModelSelectionScreen({
             <MarginLabel>Detected data type</MarginLabel>
             <div className="font-mono">{dataType}</div>
           </div>
+          {incompatible.length > 0 && (
+            <div>
+              <MarginLabel>Not available</MarginLabel>
+              <div className="text-[24px]">
+                {incompatible.length} models can't use this data. Scroll the list to see why.
+              </div>
+            </div>
+          )}
           {pcaComponents != null && (
             <div>
               <i>Models will train on {pcaComponents} principal components.</i>

@@ -26,11 +26,13 @@ def render(report: dict[str, str]) -> str:
 
     lines = ["| dataset | " + " | ".join(models) + " |", "|---|" + "---|" * len(models)]
     for dataset in datasets:
-        row = ["trained" if cells.get((dataset, m)) == "trained" else "no" for m in models]
-        row = ["✓" if c == "trained" else "✗" for c in row]
+        row = ["✓" if cells.get((dataset, m)) == "trained" else "✗" for m in models]
         lines.append(f"| {dataset} | " + " | ".join(row) + " |")
-    lines += ["", "✓ trained, shows results and predicts a new row. ✗ marked incompatible, "
-              "with the reason below, before training.", ""]
+    legend = (
+        "✓ trained, shows results and predicts a new row. "
+        "✗ marked incompatible, with the reason below, before training."
+    )
+    lines += ["", legend, ""]
 
     for dataset in datasets:
         trained = [m for m in models if cells.get((dataset, m)) == "trained"]

@@ -51,8 +51,8 @@ describe("EdaScreen", () => {
 
   it("shows what was tidied at upload as one plain line each", () => {
     const notes = [
-      "'when' holds dates; it is used as days since the first date (2024-03-01).",
-      "'customer_id' is different in every row, so it is treated as an ID and not used for training.",
+      "'when' is a date: used as days since 2024-03-01.",
+      "'customer_id' is different in every row: treated as an ID and left out.",
     ];
     render(<EdaScreen profile={{ ...profile, notes }} />);
     expect(screen.getByText("Tidied at upload")).toBeInTheDocument();
@@ -62,7 +62,13 @@ describe("EdaScreen", () => {
   it("tags ID and date columns in the list", () => {
     const columns = [column("y", true), { ...column("customer_id"), role: "id" as const }, { ...column("when"), role: "date" as const }];
     render(<EdaScreen profile={{ ...profile, columns }} />);
-    expect(screen.getByText("ID · not used")).toBeInTheDocument();
+    expect(screen.getByText("ID")).toBeInTheDocument();
     expect(screen.getByText("days")).toBeInTheDocument();
+  });
+
+  it("opens on a real feature, not on an ID column", () => {
+    const columns = [column("y", true), { ...column("customer_id"), role: "id" as const }, column("age")];
+    render(<EdaScreen profile={{ ...profile, columns }} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("age");
   });
 });

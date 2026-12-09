@@ -148,8 +148,8 @@ def clean_target(
         canon = canonical_labels(text)
         merged = text.map(lambda v: canon[v.casefold()])
         if merged.nunique() < text.nunique():
-            notes.append(f"Merged spellings of the same class in '{target_column}' "
-                         "(capital letters and spaces ignored).")
+            notes.append(f"Merged spellings of one class in '{target_column}' "
+                         "(capitals and spaces ignored).")
         df = df.assign(**{target_column: merged})
     return df
 
@@ -178,22 +178,19 @@ def column_notes(df: pd.DataFrame, target_column: str | None, plan: ColumnPlan) 
     notes: list[str] = []
     for column, fmt in plan.date_columns.items():
         first = parse_dates(df[column], fmt).min()
-        notes.append(f"'{column}' holds dates; it is used as days since the first date "
-                     f"({first:%Y-%m-%d}).")
+        notes.append(f"'{column}' is a date: used as days since {first:%Y-%m-%d}.")
     for column in plan.id_columns:
-        notes.append(f"'{column}' is different in every row, so it is treated as an ID and "
-                     "not used for training.")
+        notes.append(f"'{column}' is different in every row: treated as an ID and left out.")
     features = [c for c in df.columns if c != target_column]
     constant = [c for c in features if df[c].nunique(dropna=True) <= 1 and c not in plan.dropped]
     if constant:
         shown = ", ".join(f"'{c}'" for c in constant[:3]) + (", ..." if len(constant) > 3 else "")
-        noun = "Column" if len(constant) == 1 else "Columns"
-        notes.append(f"{noun} {shown} {'has' if len(constant) == 1 else 'have'} the same value "
-                     "in every row, so carry no signal (kept).")
+        verb = "is" if len(constant) == 1 else "are"
+        notes.append(f"{shown} {verb} the same in every row, so no signal (kept).")
     variants = case_variant_columns(df, [c for c in features if c not in plan.dropped])
     if variants:
         shown = ", ".join(f"'{c}'" for c in variants[:3])
-        notes.append(f"Merged spellings that differ only in capital letters or spaces in {shown}.")
+        notes.append(f"Merged spellings that differ only in capitals or spaces in {shown}.")
     return notes
 
 

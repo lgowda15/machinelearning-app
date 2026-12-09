@@ -148,8 +148,7 @@ class TestDates:
         profile = _upload(client, ds)
         date = next(c for c in profile["columns"] if c["name"] == "date")
         assert date["role"] == "date"
-        assert any("'date' holds dates" in n and "days since the first date" in n
-                   for n in profile["notes"])
+        assert any("'date' is a date: used as days since 2023-01-01" in n for n in profile["notes"])
         assert profile["n_model_features"] == 3  # days, promo, temp -- not label-encoded
 
     def test_days_are_relative_to_the_first_date_and_predict_matches(self):
@@ -312,7 +311,7 @@ class TestCaseVariants:
                         data={"target_column": "y"})
         assert r.status_code == 200, r.text
         assert len(r.json()["class_imbalance"]["class_counts"]) == 2
-        assert any("Merged spellings of the same class in 'y'" in n for n in r.json()["notes"])
+        assert any("Merged spellings of one class in 'y'" in n for n in r.json()["notes"])
 
 
 class TestDefaultTarget:
