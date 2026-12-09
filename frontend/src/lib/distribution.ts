@@ -7,6 +7,15 @@ export interface DistributionBucket {
   count: number;
 }
 
+/** One decimal for ordinary ranges, more when the bins are narrower than 0.1,
+ * so a column spanning 0.2 doesn't label every bin "0.0". */
+function edgeDecimals(edges: number[]): number {
+  const widths = edges.slice(1).map((e, i) => e - edges[i]).filter((w) => w > 0);
+  if (widths.length === 0) return 1;
+  const narrowest = Math.min(...widths);
+  return Math.min(6, Math.max(1, Math.ceil(-Math.log10(narrowest))));
+}
+
 /**
  * Shapes a column's `distribution` (backend histogram/top-N payload,
  * CODING_STANDARDS.md SS7) into chart-ready buckets. Pure and separately
@@ -15,8 +24,9 @@ export interface DistributionBucket {
 export function bucketsForColumn(column: ColumnSummary): DistributionBucket[] {
   const dist = column.distribution;
   if (dist.kind === "numeric") {
+    const decimals = edgeDecimals(dist.bin_edges);
     return dist.counts.map((count, i) => ({
-      label: `${dist.bin_edges[i].toFixed(1)}–${dist.bin_edges[i + 1].toFixed(1)}`,
+      label: `${dist.bin_edges[i].toFixed(decimals)}–${dist.bin_edges[i + 1].toFixed(decimals)}`,
       count,
     }));
   }

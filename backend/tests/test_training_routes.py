@@ -243,3 +243,30 @@ class TestTestRow:
 
     def test_unknown_training_id_is_404(self, client):
         assert client.get("/api/training/nope/test-row").status_code == 404
+
+
+class TestTestRowActual:
+    def test_carries_the_rows_true_label(self, client):
+        data_id = _load_sample(client, "iris")
+        training_id = _train(client, data_id, "logistic_regression").json()["training_id"]
+        body = client.get(f"/api/training/{training_id}/test-row").json()
+        assert body["actual"] in {"setosa", "versicolor", "virginica"}
+
+    def test_regression_actual_is_a_number(self, client):
+        data_id = _load_sample(client, "diabetes")
+        training_id = _train(client, data_id, "regression").json()["training_id"]
+        body = client.get(f"/api/training/{training_id}/test-row").json()
+        assert isinstance(body["actual"], float)
+
+    def test_predict_names_the_probability_columns(self, client):
+        data_id = _load_sample(client, "iris")
+        training_id = _train(client, data_id, "logistic_regression").json()["training_id"]
+        values = client.get(f"/api/training/{training_id}/test-row").json()["values"]
+        csv = ",".join(values) + "\n" + ",".join(str(v) for v in values.values()) + "\n"
+        body = client.post(
+            "/api/prediction/predict",
+            data={"training_id": training_id, "model_key": "logistic_regression"},
+            files={"file": ("row.csv", csv, "text/csv")},
+        ).json()
+        assert body["class_labels"] == ["setosa", "versicolor", "virginica"]
+        assert len(body["probabilities"][0]) == len(body["class_labels"])

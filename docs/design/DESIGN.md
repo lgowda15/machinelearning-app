@@ -166,7 +166,9 @@ Route every Recharts chart through one theme object.
   - On the right, a "Contents" list of the steps.
 - **Credits:** a new view, reached only from Home, with a Back link to Home.
   - 16 cards in a 4-column grid: twelve model groups, testing groups 10, 12 and 14, and Group 16 for integration.
-  - Each card shows its group number, what the group built, and the member names. The names are still to come: until then, use a placeholder `[Team member names]` so the gap is obvious.
+  - Each card shows its group number, what the group built, and the member names (comma-separated).
+  - Under the h1, one 36px serif line: "Ensemble was built with guidance from **Dr. Gopal Krishna Sharma**, by:" (name semibold ink, rest muted). Never dropped.
+  - Layout at 1920×1080 with no scroll: the Back link sits in the header row (no footer); h1 72px.
 - **Explore:**
   - The column list (the screen's one scroll region) heads with "31 columns".
   - The centre shows the selected column's name as h1, its histogram as Fig. 2 (bins in `accent-soft`, the middle mass in `accent`), and six stats below it.

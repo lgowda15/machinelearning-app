@@ -193,12 +193,12 @@ Each model card on Model selection gets the same quiet "?". Its panel shows the 
 ### `dbscan`
 **Title:** DBSCAN · **Built by:** Group 9
 **Text:** Finds groups as dense crowds of points and marks points in sparse areas as noise. You don't choose the number of groups.
-**Note:** It can't place brand-new rows into groups after training, so Predict is not available for it.
+**Note:** On Predict, a new row goes to the cluster of its nearest core point within eps; if there is none, it is labelled "Noise".
 
 ### `hierarchical_clustering`
 **Title:** Hierarchical clustering · **Built by:** Group 9
 **Text:** Starts with every row as its own group and keeps merging the two closest groups, building a tree (the dendrogram).
-**Note:** Like DBSCAN, it can't assign brand-new rows after training, so Predict is not available for it.
+**Note:** On Predict, a new row goes to the cluster of its nearest training row.
 
 ### `lda`
 **Title:** Linear discriminant analysis · **Built by:** Group 11

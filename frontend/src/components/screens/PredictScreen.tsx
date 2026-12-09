@@ -12,6 +12,7 @@ import {
   type ColumnMismatch,
 } from "../../lib/columns";
 import { formatPredictionValue } from "../../lib/format";
+import { formatHeroValue, formatProbabilityLine } from "../../lib/predictionHero";
 import type { usePrediction } from "../../hooks/usePrediction";
 import type { DataProfileResponse } from "../../hooks/useDataset";
 import type { components } from "../../types/api";
@@ -45,7 +46,11 @@ export function PredictScreen({
   predictionState,
   onPredictionInput,
 }: PredictScreenProps) {
-  const { result, loading, error, predict, reset } = predictionState;
+  const { result, loading, error, predict, reset: resetPrediction } = predictionState;
+  const reset = () => {
+    resetPrediction();
+    setResultActual(null);
+  };
 
   const [modelKey, setModelKey] = useState(
     trainingResults?.results[0]?.model_key ?? "",
@@ -66,6 +71,10 @@ export function PredictScreen({
   const [testRowIndex, setTestRowIndex] = useState(0);
   const [fillLoading, setFillLoading] = useState(false);
   const [fillError, setFillError] = useState<string | null>(null);
+  // The true target of the test row currently in the form; null once it is edited.
+  const [filledActual, setFilledActual] = useState<unknown>(null);
+  // The `filledActual` the shown prediction was made from.
+  const [resultActual, setResultActual] = useState<unknown>(null);
 
   if (!trainingResults || trainingResults.results.length === 0) {
     return (
@@ -123,6 +132,7 @@ export function PredictScreen({
       ...prev,
       [name]: value,
     }));
+    setFilledActual(null);
 
     setManualMissing((prev) =>
       prev.filter((n) => n !== name),
@@ -146,6 +156,7 @@ export function PredictScreen({
       filled[name] = value == null ? "" : String(value);
     }
     setManualValues(filled);
+    setFilledActual(data.actual ?? null);
     setManualMissing([]);
     setTestRowIndex(data.index + 1);
     reset();
@@ -178,6 +189,7 @@ export function PredictScreen({
     );
 
     onPredictionInput("Manual entry");
+    setResultActual(filledActual);
     predict(
       trainingResults.training_id,
       modelKey,
@@ -187,6 +199,7 @@ export function PredictScreen({
 
   const canPredictCsv =
     !!file && !mismatch && !loading;
+
 
   return (
     <ScreenPanel>
@@ -502,9 +515,13 @@ export function PredictScreen({
         {/* Right: results, in place */}
         <div className="flex min-h-0 flex-col">
           {result ? (
-            <PredictionTable result={result} />
+            result.n_samples === 1 ? (
+              <PredictionHero result={result} actual={resultActual} />
+            ) : (
+              <PredictionTable result={result} />
+            )
           ) : (
-            <p className="m-0 text-muted">Results appear here once you run a prediction.</p>
+            <p className="m-0 text-[28px] text-muted">The prediction appears here.</p>
           )}
         </div>
       </div>
@@ -515,6 +532,44 @@ export function PredictScreen({
 /* -------------------------------------------------------------------------- */
 /* Prediction results                                                         */
 /* -------------------------------------------------------------------------- */
+
+function PredictionHero({
+  result,
+  actual,
+}: {
+  result: components["schemas"]["PredictionResponse"];
+  actual: unknown;
+}) {
+  const headline = formatHeroValue(result.predictions[0], result.model_type);
+  const probabilities = result.probabilities?.[0];
+  const hasActual = actual !== null && actual !== undefined;
+  // A long class name must not overflow the column or wrap mid-word.
+  const size = headline.length > 14 ? 64 : headline.length > 9 ? 88 : 128;
+
+  return (
+    <section aria-label="Prediction" className="flex min-h-0 flex-1 flex-col justify-center gap-6 pl-6">
+      <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
+        <div
+          data-testid="prediction-headline"
+          className="min-w-0 font-serif font-medium [font-variant-numeric:lining-nums_tabular-nums]"
+          style={{ fontSize: size, lineHeight: 1.05, overflowWrap: "anywhere" }}
+        >
+          {headline}
+        </div>
+        {hasActual && (
+          <div className="text-[28px] text-muted">
+            Actual: <span className="font-mono text-ink">{formatHeroValue(actual, result.model_type)}</span>
+          </div>
+        )}
+      </div>
+      {probabilities && (
+        <p className="m-0 font-mono text-[28px] leading-[1.4] text-ink">
+          {formatProbabilityLine(probabilities, result.class_labels)}
+        </p>
+      )}
+    </section>
+  );
+}
 
 function PredictionTable({
   result,
@@ -529,24 +584,9 @@ function PredictionTable({
   return (
     <section className="flex min-h-0 flex-1 flex-col rounded-none border border-rule bg-surface p-5">
       {/* Result header */}
-      <div className="mb-4 flex shrink-0 flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="font-mono text-xs uppercase tracking-wider text-muted">
-            Prediction complete
-          </p>
-
-          <h2 className="mt-1 text-base font-semibold text-ink">
-            Prediction results
-          </h2>
-        </div>
-
-        <span className="rounded-none bg-ground px-3 py-1.5 font-mono text-xs text-ink">
-          {result.n_samples}{" "}
-          {result.n_samples === 1
-            ? "prediction"
-            : "predictions"}
-        </span>
-      </div>
+      <h2 className="mb-4 mt-0 shrink-0 font-serif text-[40px] leading-none font-semibold text-ink">
+        {result.n_samples} predictions
+      </h2>
 
       {/* Table */}
       <div className="min-h-0 flex-1 overflow-y-auto rounded-none border border-rule">
@@ -585,9 +625,7 @@ function PredictionTable({
 
                 {result.probabilities && (
                   <td className="px-4 py-3 font-mono text-xs text-ink">
-                    {result.probabilities[i]
-                      .map((p) => p.toFixed(3))
-                      .join(", ")}
+                    {formatProbabilityLine(result.probabilities[i], result.class_labels)}
                   </td>
                 )}
               </tr>

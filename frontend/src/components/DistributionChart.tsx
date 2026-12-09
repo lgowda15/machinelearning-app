@@ -58,8 +58,8 @@ export function DistributionChart({ column, className = "h-[378px]", width, heig
           formatter={(v) => [String(v), "count"]}
         />
         <Bar dataKey="count" isAnimationActive={ANIMATION}>
-          {data.map((b, i) => (
-            <Cell key={b.label} fill={highlight?.indices.has(i) ? BAR.emphasis : BAR.fill} />
+          {data.map((_, i) => (
+            <Cell key={i} fill={highlight?.indices.has(i) ? BAR.emphasis : BAR.fill} />
           ))}
         </Bar>
       </BarChart>

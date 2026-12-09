@@ -47,6 +47,18 @@ describe("bucketsForColumn", () => {
     ]);
   });
 
+  it("adds decimals for a column whose bins are narrower than 0.1, so no two labels collide", () => {
+    const column = numericColumn();
+    column.distribution = {
+      kind: "numeric",
+      bin_edges: [-0.1, -0.08, -0.06, -0.04, -0.02, 0, 0.02, 0.04, 0.06, 0.08, 0.1],
+      counts: [1, 2, 3, 4, 5, 5, 4, 3, 2, 1],
+    };
+    const labels = bucketsForColumn(column).map((b) => b.label);
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(labels[0]).toBe("-0.10–-0.08");
+  });
+
   it("builds one bucket per category, in the order the backend returned", () => {
     const buckets = bucketsForColumn(categoricalColumn());
     expect(buckets).toEqual([

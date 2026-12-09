@@ -40,6 +40,10 @@ class TrainingRecord:
     fitted: FittedPreprocessors
     results: list[TrainedModelResult]
     test_rows: pd.DataFrame | None = None
+    # The true target of each test row, in test_rows order (None for clustering).
+    test_targets: list[Any] | None = None
+    # Classifier class names, in the order predict_proba returns its columns.
+    class_labels: list[str] | None = None
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
 
@@ -54,6 +58,8 @@ def save_training(
     fitted: FittedPreprocessors,
     results: list[TrainedModelResult],
     test_rows: pd.DataFrame | None = None,
+    test_targets: list[Any] | None = None,
+    class_labels: list[str] | None = None,
 ) -> TrainingRecord:
     training_id = str(uuid.uuid4())
     record = TrainingRecord(
@@ -65,6 +71,8 @@ def save_training(
         fitted=fitted,
         results=results,
         test_rows=test_rows,
+        test_targets=test_targets,
+        class_labels=class_labels,
     )
     _STORE[training_id] = record
     return record

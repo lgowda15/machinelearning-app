@@ -18,3 +18,5 @@ class PredictionResponse(BaseModel):
     # Only classifiers produce probabilities; None for every other
     # model_type (CLAUDE.md contract exceptions).
     probabilities: list[list[float]] | None = None
+    # Class names for the probability columns, in column order (classifiers).
+    class_labels: list[str] | None = None
