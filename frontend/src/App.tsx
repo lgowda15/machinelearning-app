@@ -195,6 +195,13 @@ function App() {
   // selected keys and metrics table are derived later, inside
   // buildReportModel, straight from comparisonState.result and
   // trainingState.results -- not tracked separately here.
+  // Models that failed keep their tab on Results (with the reason) but can't
+  // be compared, used to predict, or put in the report.
+  const trainedResults = trainingState.results && {
+    ...trainingState.results,
+    results: trainingState.results.results.filter((r) => !r.error),
+  };
+
   const cycle: CycleState = {
     profile: profile && {
       ...profile,
@@ -206,7 +213,7 @@ function App() {
           : null,
     },
     testSize,
-    trainingResults: trainingState.results,
+    trainingResults: trainedResults,
     comparisonResult: comparisonState.result,
     prediction:
       predictionState.result && predictionInputSummary
@@ -353,7 +360,7 @@ function App() {
             return profile ? (
               <PredictScreen
                 profile={profile}
-                trainingResults={trainingState.results}
+                trainingResults={trainedResults}
                 predictionState={predictionState}
                 onPredictionInput={setPredictionInputSummary}
               />
@@ -364,7 +371,7 @@ function App() {
           case "compare":
             return profile ? (
               <CompareScreen
-                trainingResults={trainingState.results}
+                trainingResults={trainedResults}
                 comparisonState={comparisonState}
               />
             ) : (

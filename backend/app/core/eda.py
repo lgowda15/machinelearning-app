@@ -71,6 +71,19 @@ def resolve_target_column(
     return df.columns[-1]
 
 
+def default_target(df: pd.DataFrame, notes: list[str]) -> str:
+    """The last column, unless it is an ID or a date (neither can be a target):
+    then the last column that can be, with a note."""
+    last = df.columns[-1]
+    for column in reversed(df.columns):
+        if classify_special(df, column) is None:
+            if column != last:
+                notes.append(f"'{last}' looks like an ID or a date, so '{column}' is the target "
+                             "(change it in the Target column list).")
+            return column
+    return last
+
+
 def infer_data_type(df: pd.DataFrame, target_column: str | None) -> DataType:
     """DATA_FLOW_GUIDE.md SS2:
     - no target given -> clustering

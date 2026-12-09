@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ModelCard } from "../ModelCard";
+import { DisabledModelCard, ModelCard } from "../ModelCard";
 import { ScreenHeader } from "../ScreenHeader";
 import { MarginLabel, ScreenPanel } from "../ScreenPanel";
 import { nameStatesType, typeTextClass } from "../../lib/modelType";
@@ -21,8 +21,8 @@ interface ModelSelectionScreenProps {
 
 /**
  * Step 3: the compatible models as cards in one bordered, scrolling list (the
- * screen's only scroll region); incompatible models sit at its foot with the
- * reason for each. The margin shows the focused model's default parameters.
+ * screen's only scroll region); the models this data can't use sit at its foot
+ * as disabled cards, each with its reason. The margin shows the focused model's default parameters.
  * Compatibility is a filter, never a recommendation (CLAUDE.md).
  */
 export function ModelSelectionScreen({
@@ -102,15 +102,13 @@ export function ModelSelectionScreen({
         {incompatible.length > 0 && (
           <div className="shrink-0 border-t border-rule pt-3">
             <div className="mb-2 font-mono text-[24px] text-muted">
-              Not compatible with {dataType} data ({incompatible.length})
+              Not available for this data ({incompatible.length})
             </div>
-            <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[24px]">
+            <div className="grid grid-cols-2 gap-2.5">
               {incompatible.map((model) => (
-                <li key={model.key} className="text-muted">
-                  <span className="font-medium text-ink">{model.model_name}</span> — {model.reason}
-                </li>
+                <DisabledModelCard key={model.key} model={model} reason={model.reason} />
               ))}
-            </ul>
+            </div>
           </div>
         )}
       </div>

@@ -121,8 +121,15 @@ export function UploadScreen({
                     onChange={(e) => handleTargetChange(e.target.value)}
                   >
                     {profile.columns.map((column) => (
-                      <option key={column.name} value={column.name}>
+                      <option
+                        key={column.name}
+                        value={column.name}
+                        // An ID or a date can't be predicted, so it can't be the target.
+                        disabled={column.role === "id" || column.role === "date"}
+                      >
                         {column.name}
+                        {column.role === "id" ? " (ID, can't be the target)" : ""}
+                        {column.role === "date" ? " (date, can't be the target)" : ""}
                       </option>
                     ))}
                     <option value={NO_TARGET}>No target (clustering)</option>

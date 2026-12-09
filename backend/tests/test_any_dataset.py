@@ -313,3 +313,14 @@ class TestCaseVariants:
         assert r.status_code == 200, r.text
         assert len(r.json()["class_imbalance"]["class_counts"]) == 2
         assert any("Merged spellings of the same class in 'y'" in n for n in r.json()["notes"])
+
+
+class TestDefaultTarget:
+    def test_last_column_being_an_id_falls_back_to_the_last_real_column(self, client):
+        ds = datasets.messy_business()
+        df = ds.df[["age", "plan", "monthly_spend", "churned", "customer_id"]]
+        r = client.post("/api/data/upload",
+                        files={"file": ("d.csv", io.BytesIO(df.to_csv(index=False).encode()), "text/csv")})
+        assert r.status_code == 200, r.text
+        assert r.json()["target_column"] == "churned"
+        assert any("'customer_id' looks like an ID or a date" in n for n in r.json()["notes"])

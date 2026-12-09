@@ -46,6 +46,8 @@ def _ingest(
 ) -> DataProfileResponse:
     notes = list(notes or [])
     eda.validate_raw_dataframe(df)
+    if has_target and target_column is None:
+        target_column = eda.default_target(df, notes)
     resolved_target = eda.resolve_target_column(df, target_column, has_target)
     df, plan = eda.prepare_dataset(df, resolved_target, notes)
     data_type = eda.infer_data_type(df, resolved_target)

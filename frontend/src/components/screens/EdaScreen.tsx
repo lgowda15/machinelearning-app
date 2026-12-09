@@ -64,6 +64,7 @@ export function EdaScreen({ profile }: EdaScreenProps) {
           {targetColumn && targetColumn.distribution.kind === "categorical" && (
             <ClassSplit column={targetColumn} />
           )}
+          {profile.notes && profile.notes.length > 0 && <Notes notes={profile.notes} />}
           {profile.class_imbalance && imbalanceVisible && (
             <ImbalanceBanner info={profile.class_imbalance} onDismiss={() => setImbalanceVisible(false)} />
           )}
@@ -98,6 +99,8 @@ export function EdaScreen({ profile }: EdaScreenProps) {
                 <span className="min-w-0 truncate">
                   {column.name}
                   {column.is_target && <span className="ml-2 font-mono text-[24px] text-accent">target</span>}
+                  {column.role === "id" && <span className="ml-2 font-mono text-[24px] text-muted">ID · not used</span>}
+                  {column.role === "date" && <span className="ml-2 font-mono text-[24px] text-muted">days</span>}
                 </span>
                 <Sparkline
                   column={column}
@@ -160,6 +163,25 @@ function ColumnDetail({ column }: { column: ColumnSummary }) {
           </div>
         ))}
       </dl>
+    </div>
+  );
+}
+
+const MAX_NOTES = 4;
+
+/** What was tidied or set aside at upload: one plain line each (dates turned
+ * into days, ID columns left out, odd spellings merged, ...). */
+function Notes({ notes }: { notes: string[] }) {
+  const shown = notes.slice(0, MAX_NOTES);
+  return (
+    <div>
+      <MarginLabel>Tidied at upload</MarginLabel>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0 text-[24px] leading-snug">
+        {shown.map((note) => (
+          <li key={note}>{note}</li>
+        ))}
+        {notes.length > shown.length && <li className="text-muted">and {notes.length - shown.length} more</li>}
+      </ul>
     </div>
   );
 }

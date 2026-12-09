@@ -34,7 +34,7 @@ class ColumnSummary(BaseModel):
     dtype: ColumnKind
     # How the column is used: a feature, the target, an ID (dropped) or a
     # date (turned into days since the first date).
-    role: Literal["feature", "target", "id", "date"] = "feature"
+    role: Literal["feature", "target", "id", "date"] = Field(default_factory=lambda: "feature")
     is_target: bool
     missing_count: int
     missing_pct: float

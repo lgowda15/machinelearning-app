@@ -104,7 +104,7 @@ export function Dropzone({
         {!loading && hasFile && <p className="mt-1 text-[24px] text-muted">File selected</p>}
       </div>
 
-      <span className="font-mono text-[24px] text-muted">CSV · 50+ rows · ≤100 columns</span>
+      <span className="font-mono text-[24px] text-muted">CSV · 50+ rows · ≤1000 columns</span>
 
       <input
         id={inputId}

@@ -149,4 +149,37 @@ describe("ResultsScreen", () => {
     expect(screen.getByText(/Mean absolute SHAP value per feature/)).toBeInTheDocument();
     expect(screen.getAllByText(/^Fig\. 4/)).toHaveLength(1);
   });
+
+  it("keeps a failed model's tab and says why, while the other models show normally", async () => {
+    const user = userEvent.setup();
+    const message =
+      "QDA needs more rows in each class than columns. Try Reduce dimensions (step 2b) or fewer columns.";
+    const failed: TrainedModelResponse = {
+      ...classifierResult,
+      model_key: "qda",
+      model_name: "QDA",
+      metrics: {},
+      n_features: 0,
+      error: message,
+    };
+    render(<ResultsScreen results={trainResponse([classifierResult, failed])} />);
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent)).toEqual(["Logistic Regression", "QDAnot trained"]);
+    expect(screen.getByText("Accuracy")).toBeInTheDocument();
+
+    await user.click(tabs[1]);
+    expect(screen.getByRole("alert")).toHaveTextContent("QDA could not be trained");
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.queryByText("Accuracy")).not.toBeInTheDocument();
+  });
+
+  it("labels feature importance with the real column names the server sends", () => {
+    const named: TrainedModelResponse = {
+      ...classifierResult,
+      feature_importance: { "colour = red": 0.6, "age": 0.4 },
+      feature_names: ["colour = red", "age"],
+    };
+    render(<ResultsScreen results={trainResponse([named])} />);
+    expect(screen.getByText(/colour = red carries the most weight/)).toBeInTheDocument();
+  });
 });

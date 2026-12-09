@@ -287,6 +287,11 @@ export interface components {
              * @enum {string}
              */
             dtype: "numeric" | "categorical";
+            /**
+             * Role
+             * @enum {string}
+             */
+            role?: "feature" | "target" | "id" | "date";
             /** Is Target */
             is_target: boolean;
             /** Missing Count */
@@ -383,6 +388,8 @@ export interface components {
             /** Columns */
             columns: components["schemas"]["ColumnSummary"][];
             class_imbalance?: components["schemas"]["ImbalanceInfo"] | null;
+            /** Notes */
+            notes?: string[];
             /** N Original Columns */
             n_original_columns?: number | null;
             /** N Model Features */
@@ -619,6 +626,10 @@ export interface components {
             } | null;
             /** Note */
             note?: string | null;
+            /** Feature Names */
+            feature_names?: string[];
+            /** Error */
+            error?: string | null;
         };
         /** ValidationError */
         ValidationError: {
