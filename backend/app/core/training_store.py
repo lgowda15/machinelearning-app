@@ -22,12 +22,16 @@ from models.base_model import BaseModel
 @dataclass
 class TrainedModelResult:
     model_key: str
-    model: BaseModel
+    model: BaseModel | None
     metrics: dict[str, Any]
     metadata: dict[str, Any]
     visualization_data: dict[str, Any] | None
     plot_data: dict[str, Any] | None
     note: str | None = None
+    feature_names: list[str] = field(default_factory=list)
+    # Plain-English reason this model could not be trained; the other models
+    # in the same request are unaffected. model is None when this is set.
+    error: str | None = None
 
 
 @dataclass

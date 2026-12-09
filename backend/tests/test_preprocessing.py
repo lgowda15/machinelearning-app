@@ -60,9 +60,9 @@ class TestClassificationSplit:
     def test_low_cardinality_is_one_hot_encoded(self):
         df = _mixed_df()
         result = fit_transform_split(df, "label", "classification")
-        assert "low_card=a" in result.feature_names
-        assert "low_card=b" in result.feature_names
-        assert "low_card=c" in result.feature_names
+        assert "low_card = a" in result.feature_names
+        assert "low_card = b" in result.feature_names
+        assert "low_card = c" in result.feature_names
 
     def test_high_cardinality_is_label_encoded(self):
         df = _mixed_df()
@@ -80,7 +80,7 @@ class TestClassificationSplit:
         assert abs(result.X_train[:, num1_idx].mean()) < 1e-6
         assert abs(result.X_train[:, num1_idx].std() - 1.0) < 1e-6
         # One-hot columns must remain pure 0/1, not standardized.
-        low_a_idx = result.feature_names.index("low_card=a")
+        low_a_idx = result.feature_names.index("low_card = a")
         assert set(np.unique(result.X_train[:, low_a_idx])) <= {0.0, 1.0}
 
     def test_y_train_y_test_are_1d(self):
@@ -194,7 +194,7 @@ class TestFitReducedPipeline:
         df = _low_rank_df()
         fitted = fit_reduced_pipeline(df, target_column="target")
         assert fitted.feature_names == [
-            f"principal_component_{i + 1}" for i in range(fitted.pca_transformer.n_components_in_)
+            f"PC{i + 1}" for i in range(fitted.pca_transformer.n_components_in_)
         ]
 
     def test_works_without_a_target_column(self):

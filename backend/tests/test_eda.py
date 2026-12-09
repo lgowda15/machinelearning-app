@@ -26,17 +26,20 @@ class TestValidateRawDataframe:
         with pytest.raises(DataValidationError):
             validate_raw_dataframe(_numeric_df(n_rows=49))
 
-    def test_rejects_more_than_100_columns(self):
+    def test_rejects_more_than_1000_columns(self):
         with pytest.raises(DataValidationError):
-            validate_raw_dataframe(_numeric_df(n_cols=101))
+            validate_raw_dataframe(_numeric_df(n_cols=1001))
 
-    def test_rejects_no_numeric_columns(self):
-        df = pd.DataFrame({"a": ["x"] * 60, "b": ["y"] * 60})
+    def test_accepts_all_text_columns(self):
+        # Text columns are one-hot encoded, so a table of categories is fine.
+        validate_raw_dataframe(pd.DataFrame({"a": ["x"] * 60, "b": ["y"] * 60}))
+
+    def test_rejects_a_single_column(self):
         with pytest.raises(DataValidationError):
-            validate_raw_dataframe(df)
+            validate_raw_dataframe(pd.DataFrame({"a": range(60)}))
 
-    def test_accepts_exactly_50_rows_and_100_columns(self):
-        validate_raw_dataframe(_numeric_df(n_rows=50, n_cols=100))  # does not raise
+    def test_accepts_exactly_50_rows_and_1000_columns(self):
+        validate_raw_dataframe(_numeric_df(n_rows=50, n_cols=1000))  # does not raise
 
 
 class TestResolveTargetColumn:

@@ -6,14 +6,12 @@ GET  /api/data/samples                    -- list the shipped sample datasets
 POST /api/data/samples/{id}               -- load a sample dataset as if it were uploaded
 POST /api/data/{data_id}/reduce-dimensions -- fit/clear PCA dimensionality reduction
 """
-import io
-
 import numpy as np
 import pandas as pd
 from fastapi import APIRouter, File, Form, UploadFile
 
 from app.core import eda, storage
-from app.core.errors import DataValidationError
+from app.core.csv_io import parse_csv
 from app.core.preprocessing import (
     PCA_OFFER_ABOVE_N_FEATURES,
     count_model_features,
@@ -39,32 +37,29 @@ router = APIRouter(
 )
 
 
-def _parse_csv(raw: bytes) -> pd.DataFrame:
-    try:
-        df = pd.read_csv(io.BytesIO(raw))
-    except (pd.errors.ParserError, pd.errors.EmptyDataError, UnicodeDecodeError, ValueError) as exc:
-        raise DataValidationError(f"Could not parse file as CSV: {exc}") from exc
-    if len(df.columns) == 0:
-        raise DataValidationError("Could not parse file as CSV: no columns found.")
-    return df
-
-
 def _ingest(
-    df: pd.DataFrame, target_column: str | None, has_target: bool, source: str
+    df: pd.DataFrame,
+    target_column: str | None,
+    has_target: bool,
+    source: str,
+    notes: list[str] | None = None,
 ) -> DataProfileResponse:
+    notes = list(notes or [])
     eda.validate_raw_dataframe(df)
     resolved_target = eda.resolve_target_column(df, target_column, has_target)
+    df, plan = eda.prepare_dataset(df, resolved_target, notes)
     data_type = eda.infer_data_type(df, resolved_target)
-    count_model_features(df, resolved_target)  # reject unencodable data before storing
-    record = storage.save_dataset(df, data_type, resolved_target, source)
+    count_model_features(df, resolved_target, plan)  # reject unencodable data before storing
+    record = storage.save_dataset(df, data_type, resolved_target, source, plan, notes)
     return _profile(record)
 
 
 def _profile(record: DatasetRecord) -> DataProfileResponse:
     profile = eda.profile_dataset(
         record.data_id, record.df, record.data_type, record.target_column, record.source,
+        record.plan, record.notes,
     )
-    n_model_features = count_model_features(record.df, record.target_column)
+    n_model_features = count_model_features(record.df, record.target_column, record.plan)
     profile.n_original_columns = _n_original_columns(record)
     profile.n_model_features = n_model_features
     profile.pca_offered = n_model_features > PCA_OFFER_ABOVE_N_FEATURES
@@ -94,8 +89,8 @@ async def upload_data(
     has_target: bool = Form(True),
 ) -> DataProfileResponse:
     raw = await file.read()
-    df = _parse_csv(raw)
-    return _ingest(df, target_column, has_target, source=file.filename or "upload.csv")
+    df, notes = parse_csv(raw)
+    return _ingest(df, target_column, has_target, source=file.filename or "upload.csv", notes=notes)
 
 
 @router.get("/samples", response_model=SampleListResponse)
@@ -126,7 +121,7 @@ def reduce_dimensions(
 ) -> DimensionalityReduceResponse:
     record = storage.get_dataset(data_id)
     n_original_columns = _n_original_columns(record)
-    n_model_features = count_model_features(record.df, record.target_column)
+    n_model_features = count_model_features(record.df, record.target_column, record.plan)
 
     if not request.apply:
         storage.update_dataset(data_id, pca_applied=False, pca_metadata=None, pca_fitted=None)
@@ -136,7 +131,7 @@ def reduce_dimensions(
             n_model_features=n_model_features,
         )
 
-    fitted = fit_reduced_pipeline(record.df, record.target_column)
+    fitted = fit_reduced_pipeline(record.df, record.target_column, record.plan)
     pca = fitted.pca_transformer
     ratios = pca.get_visualization_data()["explained_variance_ratio"]
     n_components = len(ratios)

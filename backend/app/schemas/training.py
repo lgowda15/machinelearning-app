@@ -37,6 +37,12 @@ class TrainedModelResponse(BaseModel):
     # dimensionality reduction applied (POST /api/data/{id}/reduce-dimensions);
     # None otherwise.
     note: str | None = None
+    # Real column names, in the order the model saw them ("PC1", "PC2" after
+    # Reduce dimensions; "colour = red" for one-hot columns).
+    feature_names: list[str] = Field(default_factory=list)
+    # Set when this model could not be trained; the others in the same
+    # request are unaffected and everything else here is empty.
+    error: str | None = None
 
 
 class TrainResponse(BaseModel):

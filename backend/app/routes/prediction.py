@@ -7,12 +7,10 @@ training time (app.core.training_store); never refits. A column mismatch
 against the training features is rejected before the model is called,
 naming the mismatched columns (app.core.preprocessing.FittedPreprocessors).
 """
-import io
-
-import pandas as pd
 from fastapi import APIRouter, File, Form, UploadFile
 
 from app.core import training_store
+from app.core.csv_io import parse_csv
 from app.core.errors import DataValidationError, NotFoundError
 from app.core.preprocessing import transform_new
 from app.core.training_store import TrainedModelResult, TrainingRecord
@@ -24,16 +22,6 @@ router = APIRouter(
     tags=["prediction"],
     responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}},
 )
-
-
-def _parse_csv(raw: bytes) -> pd.DataFrame:
-    try:
-        df = pd.read_csv(io.BytesIO(raw))
-    except (pd.errors.ParserError, pd.errors.EmptyDataError, UnicodeDecodeError, ValueError) as exc:
-        raise DataValidationError(f"Could not parse file as CSV: {exc}") from exc
-    if len(df.columns) == 0:
-        raise DataValidationError("Could not parse file as CSV: no columns found.")
-    return df
 
 
 def _find_result(record: TrainingRecord, model_key: str) -> TrainedModelResult:
@@ -58,9 +46,15 @@ async def predict(
 ) -> PredictionResponse:
     record = training_store.get_training(training_id)
     result = _find_result(record, model_key)
+    if result.error is not None:
+        raise DataValidationError(
+            f"'{result.metadata['model_name']}' could not be trained, so it can't predict: "
+            f"{result.error}",
+            details={"model_key": model_key},
+        )
 
     raw = await file.read()
-    df = _parse_csv(raw)
+    df, _ = parse_csv(raw, for_prediction=True)
     X_new = transform_new(df, record.fitted)
 
     model_type = result.metadata["model_type"]

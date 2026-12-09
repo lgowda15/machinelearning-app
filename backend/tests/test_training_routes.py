@@ -161,10 +161,11 @@ class TestTrainRequestValidation:
     def test_bad_hyperparameter_fails_cleanly_not_a_500(self, client):
         data_id = _load_sample(client, "iris")
         response = _train(client, data_id, "logistic_regression", hyperparameters={"C": -1})
-        assert response.status_code == 400
-        body = response.json()
-        assert body["error"] is True
-        assert body["code"] == "data_validation_error"
+        # The model fails, the request doesn't: Results shows its tab with a plain message.
+        assert response.status_code == 200
+        result = response.json()["results"][0]
+        assert result["error"] and "logistic" in result["error"].lower()
+        assert result["metrics"] == {}
 
     def test_custom_test_size_is_reflected_in_response(self, client):
         data_id = _load_sample(client, "iris")
