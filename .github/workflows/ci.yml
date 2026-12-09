@@ -37,12 +37,9 @@ jobs:
       - name: Dataset x model matrix (every pair is either incompatible-with-a-reason or trains)
         # Slow models (deep nets, oblique trees) train a few epochs here. Must finish in 5 minutes.
         timeout-minutes: 5
-        env:
-          MATRIX_REPORT: matrix.json
         run: |
           cd backend
           python -m pytest tests/test_dataset_matrix.py --durations=5
-          python -m tests.matrix_table matrix.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Reject changes outside the submitter's own group folder
         # Only enforced on fork PRs — that's how the 12 model groups submit.

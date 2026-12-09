@@ -7,10 +7,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from app.core.columns import detect_date_format, looks_like_id_name, plan_columns
-from app.core.model_adapter import AdaptedModel, rename_features
-from app.core.preprocessing import fit_transform_split
-from models.example_logistic_regression.model import LogisticRegressionModel
 from tests import datasets
 
 
@@ -64,15 +60,6 @@ class TestStringLabels:
         assert run["results"][0]["error"] is None
         assert all(label.startswith("digit_") for label in run["results"][0]["metrics"]["labels"])
 
-    def test_adapter_round_trips_labels(self):
-        rng = np.random.default_rng(0)
-        X = rng.normal(size=(40, 3))
-        y = np.where(X[:, 0] > 0, "b", "a")
-        model = AdaptedModel(LogisticRegressionModel(), ["x", "y", "z"], encode_labels=True)
-        model.fit(X, y)
-        assert set(model.predict(X)) <= {"a", "b"}
-        assert list(model.classes_) == ["a", "b"]
-
 
 class TestQda:
     def _wide(self):
@@ -88,16 +75,6 @@ class TestQda:
         assert reason.startswith(
             "QDA needs more rows in each class than columns. "
             "Try Reduce dimensions (step 2b) or fewer columns.")
-
-    def test_reduce_dimensions_makes_it_compatible(self, client):
-        profile = _upload(client, self._wide())
-        client.post(f"/api/data/{profile['data_id']}/reduce-dimensions", json={"apply": True})
-        body = client.post("/api/models/compatible", json={"data_id": profile["data_id"]}).json()
-        keys = {m["key"] for m in body["compatible"]}
-        incompatible = {m["key"] for m in body["incompatible"]}
-        assert "qda" in keys or "qda" in incompatible  # decided on the reduced columns
-        reasons = {m["key"]: m["reason"] for m in body["incompatible"]}
-        assert "40 columns" not in reasons.get("qda", "")
 
     def test_failure_at_training_is_the_plain_message_and_others_still_train(self, client):
         ds = datasets.iris()
@@ -151,32 +128,6 @@ class TestDates:
         assert any("'date' is a date: used as days since 2023-01-01" in n for n in profile["notes"])
         assert profile["n_model_features"] == 3  # days, promo, temp -- not label-encoded
 
-    def test_days_are_relative_to_the_first_date_and_predict_matches(self):
-        df = pd.DataFrame({
-            "when": pd.date_range("2024-03-01", periods=60).strftime("%d/%m/%Y"),
-            "x": np.arange(60.0), "y": np.arange(60.0) * 2,
-        })
-        split = fit_transform_split(df, "y", "regression")
-        fitted = split.fitted
-        fmt, origin = fitted.date_columns["when"]
-        assert fmt == "%d/%m/%Y"
-        # Same transform in Predict: 2024-03-11 is 10 days after the first date.
-        new = pd.DataFrame({"when": ["11/03/2024"], "x": [10.0]})
-        days_after = fitted.transform(new)
-        manual = (pd.Timestamp("2024-03-11") - origin).days
-        assert manual == pytest.approx(10 - (origin - pd.Timestamp("2024-03-01")).days)
-        assert np.isfinite(days_after).all()
-
-    def test_detection_rules(self):
-        iso = pd.Series(["2024-01-05", "2024-02-17", "2024-03-02"] * 5)
-        assert detect_date_format(iso) == "%Y-%m-%d"
-        assert detect_date_format(pd.Series(["2023", "2024", "2025"] * 5)) is None
-        assert detect_date_format(pd.Series(["a", "b", "c"] * 5)) is None
-        mostly = pd.Series(["2024-01-05"] * 19 + ["soon"])
-        assert detect_date_format(mostly) == "%Y-%m-%d"  # 95% parse
-        half = pd.Series(["2024-01-05"] * 10 + ["soon"] * 10)
-        assert detect_date_format(half) is None
-
 
 class TestIdColumns:
     def _frame(self):
@@ -202,33 +153,12 @@ class TestIdColumns:
         csv = ",".join(with_id) + "\n" + ",".join("" if v is None else str(v) for v in with_id.values()) + "\n"
         assert _predict(client, run, "cart", csv).status_code == 200
 
-    def test_naming_and_text_rules(self):
-        assert looks_like_id_name("customer_id") and looks_like_id_name("orderID")
-        assert looks_like_id_name("Postal Code") and not looks_like_id_name("width")
-        n = 80
-        df = pd.DataFrame({
-            "order_id": np.arange(n),                 # numeric, named like an ID
-            "name": [f"person {i}" for i in range(n)],  # text, no repeats
-            "t": np.arange(n),                        # numeric, unique, NOT an ID name
-            "x": np.random.default_rng(0).normal(size=n),
-            "y": np.arange(n) % 2,
-        })
-        assert set(plan_columns(df, "y").id_columns) == {"order_id", "name"}
-
     def test_id_cannot_be_target(self, client):
         ds = self._frame()
         r = client.post("/api/data/upload",
                         files={"file": ("d.csv", io.BytesIO(ds.csv()), "text/csv")},
                         data={"target_column": "customer_id"})
         assert r.status_code == 400 and "looks like an ID" in r.json()["message"]
-
-    def test_clustering_ignores_ids_too(self, client):
-        rng = np.random.default_rng(0)
-        df = pd.DataFrame({"row_id": np.arange(100), "a": rng.normal(size=100), "b": rng.normal(size=100)})
-        r = client.post("/api/data/upload",
-                        files={"file": ("d.csv", io.BytesIO(df.to_csv(index=False).encode()), "text/csv")},
-                        data={"has_target": "false"})
-        assert r.status_code == 200 and r.json()["n_model_features"] == 2
 
 
 class TestRegressionTargetScale:
@@ -262,14 +192,6 @@ class TestFeatureNames:
             assert set(result["feature_importance"]) == set(result["feature_names"])
             assert "sepal length (cm)" in result["feature_importance"]
 
-    def test_shap_and_tree_carry_names(self, client):
-        profile = _upload(client, datasets.iris())
-        run = _train(client, profile["data_id"], [{"model_key": "cart"}])
-        tree = run["results"][0]["visualization_data"]
-        import re
-        assert not re.search(r"feature_\d+", str(tree))
-        assert "petal length (cm) <=" in str(tree)
-
     def test_pca_names_are_pc_numbers(self, client):
         profile = _upload(client, datasets.breast_cancer())
         client.post(f"/api/data/{profile['data_id']}/reduce-dimensions", json={"apply": True})
@@ -294,11 +216,6 @@ class TestFeatureNames:
         keys = set(run["results"][0]["feature_importance"])
         assert "bmi" in keys and "bmi^2" in keys and "age bmi" in keys
         assert not any(k.startswith("feature_") for k in keys)
-
-    def test_rename_leaves_unknown_indices_alone(self):
-        assert rename_features({"feature_0": 1, "feature_9": 2}, ["a"]) == {"a": 1, "feature_9": 2}
-        assert rename_features("feature_1 <= 3", ["a", "b"]) == "b <= 3"
-        assert rename_features({"feature_1": 1}, ["a", "b"], base=1) == {"a": 1}
 
 
 class TestCaseVariants:

@@ -24,18 +24,15 @@ _THOUSANDS = re.compile(r"^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$")
 _EURO_THOUSANDS = re.compile(r"^[-+]?\d{1,3}(\.\d{3})+,\d+$")
 _EURO_DECIMAL = re.compile(r"^[-+]?\d+,\d+$")
 _PLAIN_NUMBER = re.compile(r"^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$")
-_CURRENCY = re.compile(r"^([-+]?)[$€£]\s?")
 
 
 def _decode(raw: bytes) -> str:
-    for encoding in ("utf-8-sig", "utf-16", "cp1252"):
-        try:
-            return raw.decode(encoding)
-        except (UnicodeDecodeError, UnicodeError):
-            continue
-    raise DataValidationError(
-        "Could not read the file as text. Save it as a UTF-8 CSV and upload it again."
-    )
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise DataValidationError(
+            "Could not read the file as text. Save it as a UTF-8 CSV and upload it again."
+        ) from exc
 
 
 def _detect_delimiter(text: str) -> str:
@@ -88,8 +85,7 @@ def _convert_numeric(column: pd.Series, euro_decimal: bool) -> pd.Series | None:
     values = column.dropna()
     if values.empty:
         return None
-    cleaned = values.str.replace(_CURRENCY, r"\1", regex=True).str.replace("%", "", regex=False).str.strip()
-    cleaned = cleaned.str.replace(r"(?<=\d)[  ](?=\d{3}\b)", "", regex=True)
+    cleaned = values
     if euro_decimal:
         # A ";"-separated file: "1,5" and "1,234" are decimals, "1.234,5" has dot thousands.
         dotted = cleaned.str.match(_EURO_THOUSANDS)

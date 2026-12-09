@@ -7,16 +7,12 @@ For every dataset x model pair, exactly one of these must happen:
 A 400 at training time for a model marked compatible is a bug.
 
 No network: every dataset is generated in code or comes from scikit-learn
-built-ins. Set MATRIX_REPORT=<path> to also write the dataset x model table
-(markdown) -- used for the PR description.
+built-ins.
 
 Slow models (deep nets, oblique trees) carry the `slow` marker and train with
 a few epochs here; run `pytest -m "not slow"` for a fast pass.
 """
 import io
-import json
-import os
-from pathlib import Path
 
 import pytest
 
@@ -31,7 +27,6 @@ FAST_PARAMS = {
     "lstm": {"max_epochs": 25},
     "gru": {"max_epochs": 25},
 }
-_OUTCOMES: dict[tuple[str, str], str] = {}
 _STATE: dict[str, dict] = {}
 
 
@@ -75,7 +70,6 @@ def _params():
 def test_pair(client, builder, model_key):
     ds = builder()
     state = _ingest(client, ds)
-    name = ds.name
 
     # Every registered model is in exactly one of the two lists.
     in_compat, in_incompat = model_key in state["compatible"], model_key in state["incompatible"]
@@ -96,7 +90,6 @@ def test_pair(client, builder, model_key):
             assert refused.json()["results"][0]["error"] == reason
         else:
             assert refused.status_code == 400
-        _OUTCOMES[(name, model_key)] = f"incompatible: {reason}"
         return
 
     # (b) trains, shows results, predicts a new row.
@@ -133,11 +126,4 @@ def test_pair(client, builder, model_key):
     first = state.setdefault("first_trained", ref)  # compare with the dataset's first trained model
     cmp = client.post("/api/results/comparison", json={"models": [first, ref]})
     assert cmp.status_code == 200, cmp.text
-    _OUTCOMES[(name, model_key)] = "trained"
 
-
-def teardown_module(module):
-    path = os.environ.get("MATRIX_REPORT")
-    if not path or not _OUTCOMES:
-        return
-    Path(path).write_text(json.dumps({f"{d}|{m}": o for (d, m), o in _OUTCOMES.items()}, indent=1))
