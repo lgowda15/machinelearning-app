@@ -71,4 +71,20 @@ describe("EdaScreen", () => {
     render(<EdaScreen profile={{ ...profile, columns }} />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("age");
   });
+
+  it("shows a date column as rows per period with first and last date", () => {
+    const when = {
+      ...column("when"),
+      role: "date" as const,
+      first_date: "2021-01-01",
+      last_date: "2021-06-30",
+      span_days: 180,
+      period: "month" as const,
+      distribution: { kind: "categorical" as const, categories: ["2021-01", "2021-02"], counts: [3, 5], other_count: 0 },
+    };
+    render(<EdaScreen profile={{ ...profile, columns: [column("y", true), when] }} />);
+    expect(screen.getByText(/2021-01-01 to 2021-06-30, 180 days/)).toBeInTheDocument();
+    expect(screen.getByText("First date")).toBeInTheDocument();
+    expect(screen.getByText("Last date")).toBeInTheDocument();
+  });
 });

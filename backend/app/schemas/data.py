@@ -52,6 +52,13 @@ class ColumnSummary(BaseModel):
     top_value: str | None = None
     top_value_freq: int | None = None
 
+    # Date columns only: the distribution is rows per month (or per year when
+    # the dates span more than 3 years), in date order.
+    first_date: str | None = None
+    last_date: str | None = None
+    span_days: int | None = None
+    period: Literal["month", "year"] | None = None
+
 
 class ImbalanceInfo(BaseModel):
     is_imbalanced: bool

@@ -261,6 +261,16 @@ def build_registry(
 
 
 REGISTRY: dict[str, type[BaseModel]] = build_registry()
+# get_metadata() names that are class names rather than something to show a person.
+DISPLAY_NAMES = {"regression": "Regression", "rnn": "RNN", "lstm": "LSTM", "gru": "GRU", "qda": "QDA"}
+
+
+def display_name(key: str, metadata_name: str) -> str:
+    return DISPLAY_NAMES.get(key, metadata_name)
+
+
+# What a model that serves more than one task is called for each task.
+TASK_MODEL_TYPE = {"classification": "classifier", "regression": "regressor", "clustering": "clusterer"}
 REQUIREMENTS: dict[str, ModelRequirements] = {
     name: MODEL_MANIFEST[name].requirements for name in REGISTRY
 }

@@ -46,6 +46,7 @@ class AdaptedModel(BaseModel):
         scale_target: bool = False,
         key_names: list[str] | None = None,
         key_base: int = 0,
+        display_name: str | None = None,
     ):
         super().__init__(**inner.hyperparams)
         self.inner = inner
@@ -53,6 +54,7 @@ class AdaptedModel(BaseModel):
         # What the model's own "feature_N" keys stand for (usually the columns).
         self.key_names = key_names if key_names is not None else feature_names
         self.key_base = key_base
+        self.display_name = display_name
         self.encode_labels = encode_labels
         self.scale_target = scale_target
         self._label_classes: np.ndarray | None = None
@@ -90,6 +92,8 @@ class AdaptedModel(BaseModel):
 
     def get_metadata(self) -> dict:
         md = dict(self.inner.get_metadata())
+        if self.display_name:
+            md["model_name"] = self.display_name
         importance = md.get("feature_importance")
         if importance:
             md["feature_importance"] = rename_features(importance, self.key_names, self.key_base)

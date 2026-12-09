@@ -1,7 +1,7 @@
 """CSV reading that survives real-world files.
 
-Handles, without the person doing anything: a UTF-8 BOM, ";" / tab / "|"
-delimiters, "1,234" thousands separators, European "1,5" decimals (with a ";"
+Handles, without the person doing anything: UTF-8 / cp1252 encodings, a BOM, ";" / tab / "|"
+delimiters, "1,234" thousands separators, "$1,200" / "12%" values, European "1,5" decimals (with a ";"
 file), "NA" / "N/A" / "-" / "" as missing, duplicate and blank headers, stray
 header whitespace, and all-empty columns. Everything it changed is returned as
 plain-English notes, which Explore shows. Anything it cannot read is refused
@@ -24,15 +24,23 @@ _THOUSANDS = re.compile(r"^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$")
 _EURO_THOUSANDS = re.compile(r"^[-+]?\d{1,3}(\.\d{3})+,\d+$")
 _EURO_DECIMAL = re.compile(r"^[-+]?\d+,\d+$")
 _PLAIN_NUMBER = re.compile(r"^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$")
+_CURRENCY = re.compile(r"^([-+]?)[$€£₹¥]\s?|\s?[$€£₹¥]$")
+_HAS_CURRENCY = re.compile(r"[$€£₹¥]")
+_SPACE_THOUSANDS = re.compile(r"(?<=\d)[ \u00a0\u202f](?=\d{3}\b)")
 
 
 def _decode(raw: bytes) -> str:
-    try:
-        return raw.decode("utf-8-sig")
-    except UnicodeDecodeError as exc:
+    if b"\x00" in raw:
         raise DataValidationError(
-            "Could not read the file as text. Save it as a UTF-8 CSV and upload it again."
-        ) from exc
+            "This does not look like a text file. Save it as a CSV and upload it again."
+        )
+    # Excel on Windows saves cp1252; latin-1 accepts any byte, so this never fails.
+    for encoding in ("utf-8-sig", "cp1252"):
+        try:
+            return raw.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("latin-1")
 
 
 def _detect_delimiter(text: str) -> str:
@@ -80,16 +88,27 @@ def _unique_headers(header: list[str], notes: list[str]) -> list[str]:
     return out
 
 
-def _convert_numeric(column: pd.Series, euro_decimal: bool) -> pd.Series | None:
-    """The column as numbers when every non-missing value is one, else None."""
+def _convert_numeric(column: pd.Series, euro_decimal: bool) -> tuple[pd.Series, str | None] | None:
+    """The column as numbers when every non-missing value is one, else None.
+
+    The second item says what was stripped: "currency", "percent" or None.
+    """
     values = column.dropna()
     if values.empty:
         return None
-    cleaned = values
+    stripped = None
+    cleaned = values.str.strip()
+    if cleaned.str.contains(_HAS_CURRENCY).any():
+        stripped = "currency"
+        cleaned = cleaned.str.replace(_CURRENCY, r"\1", regex=True)
+    if cleaned.str.endswith("%").any():
+        stripped = "percent"
+        cleaned = cleaned.str.rstrip("%").str.strip()
+    cleaned = cleaned.str.replace(_SPACE_THOUSANDS, "", regex=True)
+    # "1.200,50" is unambiguous in any file; "1,5" is a decimal only in a ";" file.
+    dotted = cleaned.str.match(_EURO_THOUSANDS)
+    cleaned = cleaned.where(~dotted, cleaned.str.replace(".", "", regex=False).str.replace(",", ".", regex=False))
     if euro_decimal:
-        # A ";"-separated file: "1,5" and "1,234" are decimals, "1.234,5" has dot thousands.
-        dotted = cleaned.str.match(_EURO_THOUSANDS)
-        cleaned = cleaned.where(~dotted, cleaned.str.replace(".", "", regex=False))
         is_euro = cleaned.str.match(_EURO_DECIMAL)
         cleaned = cleaned.where(~is_euro, cleaned.str.replace(",", ".", regex=False))
     else:
@@ -100,8 +119,8 @@ def _convert_numeric(column: pd.Series, euro_decimal: bool) -> pd.Series | None:
     out = pd.Series(np.nan, index=column.index, dtype="float64")
     out.loc[values.index] = pd.to_numeric(cleaned)
     if (out.dropna() % 1 == 0).all() and out.abs().max() < 1e15:
-        return out if out.isna().any() else out.astype("int64")
-    return out
+        out = out if out.isna().any() else out.astype("int64")
+    return out, stripped
 
 
 def parse_csv(raw: bytes, *, for_prediction: bool = False) -> tuple[pd.DataFrame, list[str]]:
@@ -141,6 +160,8 @@ def parse_csv(raw: bytes, *, for_prediction: bool = False) -> tuple[pd.DataFrame
 
     euro_decimal = delimiter != ","
     converted_thousands: list[str] = []
+    currency_cols: list[str] = []
+    percent_cols: list[str] = []
     converted_missing = 0
     out = pd.DataFrame(index=body.index)
     for name in header:
@@ -148,13 +169,20 @@ def parse_csv(raw: bytes, *, for_prediction: bool = False) -> tuple[pd.DataFrame
         is_missing = col.str.casefold().isin(MISSING_TOKENS)
         converted_missing += int((is_missing & (col != "")).sum())
         col = col.mask(is_missing)
-        numeric = _convert_numeric(col, euro_decimal)
-        if numeric is not None:
-            if not euro_decimal and col.dropna().str.contains(r"\d,\d{3}\b", regex=True).any():
+        converted = _convert_numeric(col, euro_decimal)
+        if converted is not None:
+            numeric, stripped = converted
+            if stripped == "currency":
+                currency_cols.append(name)
+            elif stripped == "percent":
+                percent_cols.append(name)
+            elif not euro_decimal and col.dropna().str.contains(r"\d,\d{3}\b", regex=True).any():
                 converted_thousands.append(name)
             out[name] = numeric
         else:
             out[name] = col
+    notes += [f"'{c}' had currency symbols: read as numbers." for c in currency_cols]
+    notes += [f"'{c}' read as percent (12% → 12)." for c in percent_cols]
     if converted_missing:
         notes.append(f"Treated {converted_missing} entries such as NA, N/A or - as missing.")
     if converted_thousands:

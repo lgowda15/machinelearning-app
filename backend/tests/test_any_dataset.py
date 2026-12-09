@@ -74,7 +74,7 @@ class TestQda:
         reason = {m["key"]: m["reason"] for m in body["incompatible"]}["qda"]
         assert reason.startswith(
             "QDA needs more rows in each class than columns. "
-            "Try Reduce dimensions (step 2b) or fewer columns.")
+            "Try Reduce dimensions.")
 
     def test_failure_at_training_is_the_plain_message_and_others_still_train(self, client):
         ds = datasets.iris()

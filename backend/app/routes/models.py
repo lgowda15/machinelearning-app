@@ -18,7 +18,7 @@ from app.core.preprocessing import (
     fit_transform_split,
     split_with_fitted_pipeline,
 )
-from app.core.registry import REGISTRY, REQUIREMENTS
+from app.core.registry import REGISTRY, REQUIREMENTS, TASK_MODEL_TYPE, display_name
 from app.schemas.errors import ErrorResponse
 from app.schemas.models import (
     CompatibilityRequest,
@@ -35,15 +35,19 @@ router = APIRouter(
 )
 
 
-def _summarise(key: str) -> tuple[ModelSummary, str]:
+def _summarise(key: str, data_type: str | None = None) -> tuple[ModelSummary, str]:
     """A fresh instance's metadata and its own model_type -- same pattern
-    test_conformance.py uses to parametrise over the registry."""
+    test_conformance.py uses to parametrise over the registry. A model that
+    serves several tasks (ANN) shows the type of the dataset's task."""
     instance = REGISTRY[key]()
     metadata = instance.get_metadata()
+    model_type = metadata["model_type"]
+    if data_type and len(REQUIREMENTS[key].tasks) > 1:
+        model_type = TASK_MODEL_TYPE[data_type]
     summary = ModelSummary(
         key=key,
-        model_name=metadata["model_name"],
-        model_type=metadata["model_type"],
+        model_name=display_name(key, metadata["model_name"]),
+        model_type=model_type,
         default_hyperparameters=instance.hyperparams,
     )
     return summary, metadata["model_type"]
@@ -92,7 +96,7 @@ def get_compatible(request: CompatibilityRequest) -> CompatibilityResponse:
     compatible: list[ModelSummary] = []
     incompatible: list[IncompatibleModelSummary] = []
     for key in REGISTRY:
-        summary, _ = _summarise(key)
+        summary, _ = _summarise(key, record.data_type)
         reason = requirement_reason(REQUIREMENTS[key], shape)
         if reason is None:
             compatible.append(summary)

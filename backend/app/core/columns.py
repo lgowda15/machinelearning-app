@@ -21,8 +21,9 @@ DATE_MIN_PARSE_RATE = 0.90
 # Tried in order; the first format with the best parse rate wins, so an
 # ambiguous 01/02/2023 reads day-first unless the data proves month-first.
 DATE_FORMATS = (
-    "%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y", "%Y/%m/%d",
-    "%Y-%m-%d %H:%M:%S", "%d %b %Y", "%b %d, %Y", "ISO8601",
+    "%Y-%m-%d", "%Y/%m/%d", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y", "%m-%d-%Y",
+    "%d.%m.%Y", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%d/%m/%Y %H:%M",
+    "%d %b %Y", "%b %d, %Y", "%d %B %Y", "%B %d, %Y", "%Y%m%d", "ISO8601",
 )
 _ID_TOKENS = {"id", "uuid", "guid", "code", "key"}
 _CAMEL_ID = re.compile(r"[a-z0-9]Id$|[a-z0-9]ID$")

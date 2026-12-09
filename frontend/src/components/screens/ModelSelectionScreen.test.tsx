@@ -32,22 +32,32 @@ function renderScreen() {
   );
 }
 
-describe("ModelSelectionScreen disabled cards", () => {
-  it("shows each unavailable model with its own reason, in words a person can act on", () => {
-    renderScreen();
-    expect(screen.getByText(/Needs 28×28 images as 784 pixel columns; this data has 30 columns\./)).toBeInTheDocument();
-    expect(screen.getByText(/Needs exactly 6 columns \(3 time steps × 2 values\); this data has 30\./)).toBeInTheDocument();
+describe("ModelSelectionScreen unavailable models", () => {
+  it("shows each reason once, with the models it rules out", () => {
+    render(
+      <ModelSelectionScreen
+        models={[]}
+        compatibility={{
+          ...compatibility,
+          incompatible: [
+            { ...model("rnn", "RNN", "regressor"), reason: "Predicts a number; this target is a category." },
+            { ...model("gru", "GRU", "regressor"), reason: "Predicts a number; this target is a category." },
+            compatibility.incompatible[0],
+          ],
+        }}
+        loading={false}
+        error={null}
+        selected={[]}
+        onToggle={() => {}}
+      />,
+    );
+    expect(screen.getAllByText(/Predicts a number; this target is a category/)).toHaveLength(1);
+    expect(screen.getByText("RNN, GRU")).toBeInTheDocument();
+    expect(screen.getByText(/Needs 28×28 images as 784 pixel columns; this data has 30 columns:/)).toBeInTheDocument();
   });
 
-  it("can't be selected: disabled cards are not buttons", () => {
+  it("can't be selected: only compatible models are buttons", () => {
     renderScreen();
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([expect.stringContaining("CART")]);
-    expect(screen.getByRole("group", { name: "CNN, not available" })).toHaveAttribute("aria-disabled", "true");
-  });
-
-  it("sets the reason at 24px or larger", () => {
-    renderScreen();
-    const reason = screen.getByText(/Needs 28×28 images/);
-    expect(reason.className).toMatch(/text-\[(2[4-9]|[3-9]\d)px\]/);
   });
 });

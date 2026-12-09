@@ -28,7 +28,7 @@ from app.core.preprocessing import (
     fit_transform_split,
     split_with_fitted_pipeline,
 )
-from app.core.registry import REGISTRY, REQUIREMENTS, ModelRequirements
+from app.core.registry import REGISTRY, REQUIREMENTS, ModelRequirements, display_name
 from app.core.training_store import TrainedModelResult
 from app.schemas.errors import ErrorResponse
 from app.schemas.training import (
@@ -93,7 +93,7 @@ def _plain_failure(model_name: str, exc: Exception) -> str:
 
 
 def _model_name(model_key: str) -> str:
-    return REGISTRY[model_key]().get_metadata()["model_name"]
+    return display_name(model_key, REGISTRY[model_key]().get_metadata()["model_name"])
 
 
 def _failed(spec: ModelTrainSpec, message: str, note: str | None) -> TrainedModelResult:
@@ -104,7 +104,7 @@ def _failed(spec: ModelTrainSpec, message: str, note: str | None) -> TrainedMode
         model=None,
         metrics={},
         metadata={
-            "model_name": md["model_name"],
+            "model_name": display_name(spec.model_key, md["model_name"]),
             "model_type": md["model_type"],
             "hyperparameters": spec.hyperparameters,
             "training_time_seconds": None,
@@ -153,6 +153,7 @@ def _train_one(
         split.feature_names,
         key_names=key_names,
         key_base=key_base,
+        display_name=display_name(spec.model_key, inner.get_metadata()["model_name"]),
         encode_labels=requirements.integer_labels and data_type == "classification",
         scale_target=requirements.scale_target and data_type == "regression",
     )

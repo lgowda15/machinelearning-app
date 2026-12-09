@@ -27,21 +27,21 @@ _COMPATIBLE_DATA_TYPES: dict[str, set[DataType]] = {
 
 QDA_MESSAGE = (
     "QDA needs more rows in each class than columns. "
-    "Try Reduce dimensions (step 2b) or fewer columns."
+    "Try Reduce dimensions."
 )
 
 _REASONS: dict[str, str] = {
-    "classifier": "Predicts a category, but this data's target is {what}.",
-    "regressor": "Predicts a number, but this data's target is {what}.",
-    "clusterer": "Groups rows that have no target column; this data has {what}.",
+    "classifier": "Predicts a category; this target is {what}.",
+    "regressor": "Predicts a number; this target is {what}.",
+    "clusterer": "Groups rows without a target; this data has {what}.",
 }
 _WHAT = {
-    "classification": "a category (classification)",
-    "regression": "a number (regression)",
+    "classification": "a category",
+    "regression": "a number",
 }
 _WHAT_CLUSTER = {
-    "classification": "a target column to predict (classification)",
-    "regression": "a target column to predict (regression)",
+    "classification": "a target (classification)",
+    "regression": "a target (regression)",
 }
 
 
@@ -86,7 +86,7 @@ def incompatibility_reason(model_type: str, data_type: DataType) -> str | None:
     if data_type in compatible_types:
         return None
     if data_type == "clustering":
-        return "Needs a target column to learn from; this data has none (clustering)."
+        return "Needs a target column; this data has none."
     what = (_WHAT_CLUSTER if model_type == "clusterer" else _WHAT)[data_type]
     return _REASONS[model_type].format(what=what)
 
@@ -117,8 +117,7 @@ def requirement_reason(requirements, shape: DataShape) -> str | None:
                 )
             if shape.class_covariances_full_rank is False:
                 return (
-                    f"{QDA_MESSAGE} (Some columns carry almost the same information, so "
-                    "QDA can't measure each class's spread.)"
+                    "QDA can't use columns that nearly duplicate each other. Try Reduce dimensions."
                 )
         if rows < requirements.min_rows_per_class:
             return (

@@ -241,6 +241,24 @@ def _categorical_distribution(series: pd.Series) -> CategoricalDistribution:
     )
 
 
+def _date_summary(series: pd.Series, fmt: str) -> dict:
+    """Rows per month (per year over 3 years) plus first/last date, for Explore."""
+    dates = parse_dates(series, fmt).dropna()
+    if dates.empty:
+        return {}
+    first, last = dates.min(), dates.max()
+    span = int((last - first).days)
+    period = "year" if span > 3 * 365 else "month"
+    counts = dates.dt.to_period("Y" if period == "year" else "M").value_counts().sort_index()
+    return {
+        "first_date": f"{first:%Y-%m-%d}", "last_date": f"{last:%Y-%m-%d}",
+        "span_days": span, "period": period,
+        "distribution": CategoricalDistribution(
+            categories=[str(p) for p in counts.index], counts=[int(c) for c in counts.to_numpy()],
+        ),
+    }
+
+
 def _role(column: str, target_column: str | None, plan: ColumnPlan) -> str:
     if column == target_column:
         return "target"
@@ -286,6 +304,7 @@ def _profile_column(
         value_counts = clean.value_counts()
         top_value = str(value_counts.index[0])
         top_value_freq = int(value_counts.iloc[0])
+    date = _date_summary(series, plan.date_columns[column]) if role == "date" else {}
     return ColumnSummary(
         name=column,
         dtype="categorical",
@@ -294,7 +313,7 @@ def _profile_column(
         missing_count=missing_count,
         missing_pct=missing_pct,
         unique_count=int(series.nunique(dropna=True)),
-        distribution=_categorical_distribution(series),
+        **{"distribution": _categorical_distribution(series), **date},
         top_value=top_value,
         top_value_freq=top_value_freq,
     )

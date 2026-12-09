@@ -130,8 +130,14 @@ function ColumnDetail({ column }: { column: ColumnSummary }) {
   const f = (v: number | null | undefined) => (v != null ? v.toFixed(3) : "—");
   const missing = `${column.missing_count} (${(column.missing_pct * 100).toFixed(0)}%)`;
 
-  const stats: [string, string][] =
-    column.dtype === "numeric"
+  const isDate = column.role === "date" && column.first_date != null;
+  const stats: [string, string][] = isDate
+    ? [
+        ["First date", column.first_date ?? "—"],
+        ["Last date", column.last_date ?? "—"],
+        ["Missing", missing],
+      ]
+    : column.dtype === "numeric"
       ? [
           ["Mean", f(column.mean)],
           ["Std dev", f(column.std)],
@@ -154,7 +160,12 @@ function ColumnDetail({ column }: { column: ColumnSummary }) {
       <h1 title={column.name} className="m-0 truncate font-serif text-[56px] leading-[1.1] font-semibold">
         {column.name}
       </h1>
-      <Figure n={2} title={highlight?.title ?? "Distribution"} className="mt-0">
+      <Figure
+        n={2}
+        title={isDate ? `${column.first_date} to ${column.last_date}, ${column.span_days} days` : (highlight?.title ?? "Distribution")}
+        caption={isDate ? `Rows per ${column.period}.` : undefined}
+        className="mt-0"
+      >
         <DistributionChart column={column} className="h-[318px]" />
       </Figure>
       <dl className="m-0 mt-auto grid grid-cols-3 gap-x-6 gap-y-3 border-t border-rule pt-3.5">
@@ -169,7 +180,7 @@ function ColumnDetail({ column }: { column: ColumnSummary }) {
   );
 }
 
-const MAX_NOTES = 4;
+const MAX_NOTES = 3;
 
 /** What was tidied or set aside at upload: one plain line each (dates turned
  * into days, ID columns left out, odd spellings merged, ...). */

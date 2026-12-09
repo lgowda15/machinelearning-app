@@ -316,6 +316,14 @@ export interface components {
             top_value?: string | null;
             /** Top Value Freq */
             top_value_freq?: number | null;
+            /** First Date */
+            first_date?: string | null;
+            /** Last Date */
+            last_date?: string | null;
+            /** Span Days */
+            span_days?: number | null;
+            /** Period */
+            period?: ("month" | "year") | null;
         };
         /** ComparisonEntry */
         ComparisonEntry: {

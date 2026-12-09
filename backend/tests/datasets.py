@@ -131,9 +131,11 @@ def messy_business() -> Dataset:
         "signup_date": pd.to_datetime("2021-01-01")
         + pd.to_timedelta(rng.integers(0, 900, n), unit="D"),
         "age": age, "plan": plan, "region": region, "monthly_spend": spend,
-        "churned": np.where(churn, "Yes", "no"),
+        "churned": np.where(churn, rng.choice(["yes"] * 4 + ["Yes"], n), rng.choice(["no"] * 4 + ["NO "], n)),
     })
     df["signup_date"] = df["signup_date"].dt.strftime("%Y-%m-%d")
+    df["price"] = [f"${v:,.0f}" for v in rng.integers(900, 9000, n)]
+    df["discount"] = [f"{v}%" for v in rng.integers(0, 30, n)]
     df.loc[rng.choice(n, 25, replace=False), "age"] = np.nan
     df.loc[rng.choice(n, 20, replace=False), "monthly_spend"] = np.nan
     df.loc[rng.choice(n, 15, replace=False), "plan"] = None

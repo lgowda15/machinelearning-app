@@ -82,6 +82,31 @@ def test_thousands_separators_are_numbers(client):
     _trains(client, body)
 
 
+def test_cp1252_file_is_read_with_accents(client):
+    df = _base()
+    df["shop"] = ["Café" if i % 2 else "Bar" for i in range(N)]
+    r = _upload(client, _csv(df).decode().encode("cp1252"))
+    assert r.status_code == 200, r.text
+    assert "Café" in next(c for c in r.json()["columns"] if c["name"] == "shop")["distribution"]["categories"]
+
+
+def test_currency_and_percent_are_numbers_not_ids(client):
+    df = _base()
+    df["price"] = [f"${v:,}" for v in RNG.permutation(np.arange(1000, 1000 + N) * 7)]  # unique
+    df["cost"] = [f"₹{v:,}" for v in RNG.integers(1_000, 99_999, N)]
+    df["discount"] = [f"{v}%" for v in RNG.integers(0, 30, N)]
+    r = _upload(client, _csv(df))
+    assert r.status_code == 200, r.text
+    body = r.json()
+    by_name = {c["name"]: c for c in body["columns"]}
+    for name in ("price", "cost", "discount"):
+        assert by_name[name]["dtype"] == "numeric" and by_name[name].get("role") != "id"
+    assert by_name["price"]["min"] >= 7000
+    assert any("'price' had currency symbols" in n for n in body["notes"])
+    assert any("'discount' read as percent" in n for n in body["notes"])
+    _trains(client, body)
+
+
 def test_na_dash_and_blank_are_missing(client):
     df = _base().astype(object)
     df.loc[0:3, "height"] = "NA"
@@ -191,3 +216,10 @@ def test_rows_without_a_target_are_dropped_with_a_note(client):
     assert body["n_rows"] == 90
     assert any("Dropped 10 rows" in n for n in body["notes"])
     _trains(client, body)
+
+
+def test_target_classes_keep_the_most_common_casing(client):
+    df = _base()
+    df["label"] = ["yes"] * 30 + ["Yes"] * 5 + ["YES "] * 5 + ["no"] * 5 + ["NO"] * 30 + ["No"] * 5
+    body = _upload(client, _csv(df)).json()
+    assert set(body["class_imbalance"]["class_counts"]) == {"yes", "NO"}
