@@ -29,9 +29,17 @@ jobs:
         run: ruff check backend/
 
       - name: Run backend test suite
+        # The dataset x model matrix has its own step below, so its time is visible.
         run: |
           cd backend
-          python -m pytest --cov=app --cov-report=term-missing --cov-fail-under=80
+          python -m pytest --ignore=tests/test_dataset_matrix.py --cov=app --cov-report=term-missing --cov-fail-under=80
+
+      - name: Dataset x model matrix (every pair is either incompatible-with-a-reason or trains)
+        # Slow models (deep nets, oblique trees) train a few epochs here. Must finish in 5 minutes.
+        timeout-minutes: 5
+        run: |
+          cd backend
+          python -m pytest tests/test_dataset_matrix.py --durations=5
 
       - name: Reject changes outside the submitter's own group folder
         # Only enforced on fork PRs — that's how the 12 model groups submit.

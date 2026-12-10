@@ -91,14 +91,34 @@ export function ResultsScreen({ results, pcaVarianceKept }: ResultsScreenProps) 
             }`}
           >
             {r.model_name}
+            {r.error && <span className="ml-3 font-mono text-[24px] font-normal text-accent">not trained</span>}
           </button>
         ))}
       </div>
 
-      <MetricTiles result={result} />
+      {result.error ? (
+        <FailedModel result={result} />
+      ) : (
+        <>
+          <MetricTiles result={result} />
 
-      <Figures key={result.model_key} result={result} />
+          <Figures key={result.model_key} result={result} />
+        </>
+      )}
     </ScreenPanel>
+  );
+}
+
+/** A model that could not be trained: its tab stays, with the reason in plain words. */
+function FailedModel({ result }: { result: TrainedModelResponse }) {
+  return (
+    <div role="alert" className="flex max-w-[1100px] flex-col gap-3 border border-rule border-l-4 border-l-accent bg-surface-alt px-8 py-6">
+      <h2 className="m-0 font-serif text-[40px] leading-[1.15] font-semibold">
+        {result.model_name} could not be trained
+      </h2>
+      <p className="m-0 text-[28px]">{result.error}</p>
+      <p className="m-0 text-[24px] text-muted">The other models in this run trained normally.</p>
+    </div>
   );
 }
 
@@ -265,14 +285,10 @@ function typeFigure(result: TrainedModelResponse): { title: string; node: ReactN
 function fig4Options(result: TrainedModelResponse): Fig4Option[] {
   const options: Fig4Option[] = [];
 
-  // After PCA the model's "features" are principal components: name them so.
-  const featureName = (key: string) => {
-    const m = /^feature_(\d+)$/.exec(key);
-    return result.note && m ? `PC${Number(m[1]) + 1}` : key;
-  };
-
+  // The server already names features by their real column ("colour = red",
+  // "PC1" after Reduce dimensions); older results fall back to feature_N.
   if (result.feature_importance) {
-    const named = Object.fromEntries(Object.entries(result.feature_importance).map(([k, v]) => [featureName(k), v]));
+    const named = result.feature_importance;
     const top = Object.entries(named).sort(([, a], [, b]) => b - a)[0];
     options.push({
       id: "importance",
@@ -301,7 +317,11 @@ function fig4Options(result: TrainedModelResponse): Fig4Option[] {
         node: (
           <ShapValuesChart
             shapValues={data.shap_values as ShapValues}
-            featureNames={Array.from({ length: result.n_features }, (_, i) => featureName(`feature_${i}`))}
+            featureNames={
+              result.feature_names?.length
+                ? result.feature_names
+                : Array.from({ length: result.n_features }, (_, i) => `feature_${i}`)
+            }
             classLabels={(m.labels as string[] | undefined) ?? []}
           />
         ),

@@ -32,7 +32,9 @@ export function EdaScreen({ profile }: EdaScreenProps) {
 
   // The target is listed first; the centre opens on the first other column,
   // with the target's class split shown in the margin (mockups/02-explore.html).
-  const [selectedIndex, setSelectedIndex] = useState(orderedColumns.length > 1 && orderedColumns[0].is_target ? 1 : 0);
+  // An ID column is listed but never the opening view: its chart says nothing.
+  const firstFeature = orderedColumns.findIndex((c) => !c.is_target && c.role !== "id");
+  const [selectedIndex, setSelectedIndex] = useState(firstFeature >= 0 ? firstFeature : 0);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -64,6 +66,7 @@ export function EdaScreen({ profile }: EdaScreenProps) {
           {targetColumn && targetColumn.distribution.kind === "categorical" && (
             <ClassSplit column={targetColumn} />
           )}
+          {profile.notes && profile.notes.length > 0 && <Notes notes={profile.notes} />}
           {profile.class_imbalance && imbalanceVisible && (
             <ImbalanceBanner info={profile.class_imbalance} onDismiss={() => setImbalanceVisible(false)} />
           )}
@@ -98,6 +101,8 @@ export function EdaScreen({ profile }: EdaScreenProps) {
                 <span className="min-w-0 truncate">
                   {column.name}
                   {column.is_target && <span className="ml-2 font-mono text-[24px] text-accent">target</span>}
+                  {column.role === "id" && <span title="Different in every row: not used for training" className="ml-2 font-mono text-[24px] text-muted">ID</span>}
+                  {column.role === "date" && <span className="ml-2 font-mono text-[24px] text-muted">days</span>}
                 </span>
                 <Sparkline
                   column={column}
@@ -125,8 +130,14 @@ function ColumnDetail({ column }: { column: ColumnSummary }) {
   const f = (v: number | null | undefined) => (v != null ? v.toFixed(3) : "—");
   const missing = `${column.missing_count} (${(column.missing_pct * 100).toFixed(0)}%)`;
 
-  const stats: [string, string][] =
-    column.dtype === "numeric"
+  const isDate = column.role === "date" && column.first_date != null;
+  const stats: [string, string][] = isDate
+    ? [
+        ["First date", column.first_date ?? "—"],
+        ["Last date", column.last_date ?? "—"],
+        ["Missing", missing],
+      ]
+    : column.dtype === "numeric"
       ? [
           ["Mean", f(column.mean)],
           ["Std dev", f(column.std)],
@@ -149,7 +160,12 @@ function ColumnDetail({ column }: { column: ColumnSummary }) {
       <h1 title={column.name} className="m-0 truncate font-serif text-[56px] leading-[1.1] font-semibold">
         {column.name}
       </h1>
-      <Figure n={2} title={highlight?.title ?? "Distribution"} className="mt-0">
+      <Figure
+        n={2}
+        title={isDate ? `${column.first_date} to ${column.last_date}, ${column.span_days} days` : (highlight?.title ?? "Distribution")}
+        caption={isDate ? `Rows per ${column.period}.` : undefined}
+        className="mt-0"
+      >
         <DistributionChart column={column} className="h-[318px]" />
       </Figure>
       <dl className="m-0 mt-auto grid grid-cols-3 gap-x-6 gap-y-3 border-t border-rule pt-3.5">
@@ -160,6 +176,25 @@ function ColumnDetail({ column }: { column: ColumnSummary }) {
           </div>
         ))}
       </dl>
+    </div>
+  );
+}
+
+const MAX_NOTES = 3;
+
+/** What was tidied or set aside at upload: one plain line each (dates turned
+ * into days, ID columns left out, odd spellings merged, ...). */
+function Notes({ notes }: { notes: string[] }) {
+  const shown = notes.slice(0, MAX_NOTES);
+  return (
+    <div>
+      <MarginLabel>Tidied at upload</MarginLabel>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0 text-[24px] leading-snug">
+        {shown.map((note) => (
+          <li key={note}>{note}</li>
+        ))}
+        {notes.length > shown.length && <li className="text-muted">and {notes.length - shown.length} more</li>}
+      </ul>
     </div>
   );
 }

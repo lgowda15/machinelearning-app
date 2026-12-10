@@ -19,10 +19,20 @@ interface ModelSelectionScreenProps {
   pcaComponents?: number | null;
 }
 
+/** Models that can't be used, one line per distinct reason, in registry order. */
+function groupByReason(models: { model_name: string; reason: string }[]): [string, string[]][] {
+  const groups = new Map<string, string[]>();
+  for (const { model_name, reason } of models) {
+    const text = reason.replace(/\.$/, "");
+    groups.set(text, [...(groups.get(text) ?? []), model_name]);
+  }
+  return [...groups];
+}
+
 /**
  * Step 3: the compatible models as cards in one bordered, scrolling list (the
- * screen's only scroll region); incompatible models sit at its foot with the
- * reason for each. The margin shows the focused model's default parameters.
+ * screen's only scroll region); the models this data can't use sit at its foot
+ * as one block: each reason once, then the models it rules out. The margin shows the focused model's default parameters.
  * Compatibility is a filter, never a recommendation (CLAUDE.md).
  */
 export function ModelSelectionScreen({
@@ -83,8 +93,8 @@ export function ModelSelectionScreen({
     >
       <ScreenHeader title="Model selection" />
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto border border-rule p-2.5">
-        <div className="grid shrink-0 grid-cols-2 gap-2.5">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto border border-rule p-2">
+        <div className="grid shrink-0 grid-cols-2 gap-1">
           {compatible.map((model) => (
             <ModelCard
               key={model.key}
@@ -100,14 +110,12 @@ export function ModelSelectionScreen({
         </div>
 
         {incompatible.length > 0 && (
-          <div className="shrink-0 border-t border-rule pt-3">
-            <div className="mb-2 font-mono text-[24px] text-muted">
-              Not compatible with {dataType} data ({incompatible.length})
-            </div>
-            <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[24px]">
-              {incompatible.map((model) => (
-                <li key={model.key} className="text-muted">
-                  <span className="font-medium text-ink">{model.model_name}</span> — {model.reason}
+          <div className="shrink-0 border-t border-rule pt-2">
+            <div className="font-mono text-[24px] text-muted">Not available for this data</div>
+            <ul className="m-0 list-none p-0 text-[24px] leading-snug text-muted">
+              {groupByReason(incompatible).map(([reason, names]) => (
+                <li key={reason}>
+                  {reason}: <span className="text-ink">{names.join(", ")}</span>
                 </li>
               ))}
             </ul>

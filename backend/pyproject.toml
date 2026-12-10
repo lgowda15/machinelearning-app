@@ -9,3 +9,4 @@ target-version = "py312"
 
 [tool.pytest.ini_options]
 addopts = "-q"
+markers = ["slow: slow model in the dataset matrix (deep nets, oblique trees)"]

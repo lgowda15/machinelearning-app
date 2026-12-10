@@ -22,7 +22,8 @@ interface DistributionChartProps {
 export function DistributionChart({ column, className = "h-[378px]", width, height }: DistributionChartProps) {
   const compact = width !== undefined;
   const buckets = bucketsForColumn(column);
-  const highlight = middleMass(column);
+  // A date column is a timeline, not a shape: nothing to highlight.
+  const highlight = column.role === "date" ? null : middleMass(column);
   const isNumeric = column.distribution.kind === "numeric";
   const tick = axisTick(compact);
 

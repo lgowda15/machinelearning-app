@@ -9,7 +9,7 @@ compared without retraining them together in one /api/training/train call.
 from fastapi import APIRouter
 
 from app.core import training_store
-from app.core.errors import NotFoundError
+from app.core.errors import DataValidationError, NotFoundError
 from app.schemas.errors import ErrorResponse
 from app.schemas.results import (
     ComparisonEntry,
@@ -29,6 +29,12 @@ def _entry(ref: ComparisonModelRef) -> ComparisonEntry:
     record = training_store.get_training(ref.training_id)
     for result in record.results:
         if result.model_key == ref.model_key:
+            if result.error is not None:
+                raise DataValidationError(
+                    f"'{result.metadata['model_name']}' could not be trained, so it can't be "
+                    f"compared: {result.error}",
+                    details={"model_key": ref.model_key},
+                )
             return ComparisonEntry(
                 training_id=ref.training_id,
                 model_key=ref.model_key,

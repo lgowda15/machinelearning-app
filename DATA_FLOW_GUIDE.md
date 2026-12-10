@@ -21,7 +21,7 @@ Input: a CSV file from the user, arbitrary columns, arbitrary types.
 What we do:
 
 - Parse the CSV into a pandas DataFrame.
-- Reject the upload if it fails basic sanity checks: wrong format, fewer than 50 rows, more than 100 columns, no numeric columns at all.
+- Reject the upload if it fails basic sanity checks: wrong format, fewer than 50 rows, more than 1000 columns (28×28 images are 784), a single column, a target with one value, a class of one row, or a text target with more than 10 values. A BOM, `;` delimiters, `1,234`, `NA`/`-` as missing, duplicate or padded headers and empty columns are tidied with a note on Explore instead.
 - Identify the target column — either named by the user, or defaulted to the last column.
 - Infer a data type for the problem itself:
   - target is categorical with 2–10 unique values → classification

@@ -69,6 +69,7 @@ export function TrainingScreen({
   };
 
   const trainingComplete = !!results;
+  const failedCount = results?.results.filter((r) => r.error).length ?? 0;
 
   return (
     <ScreenPanel>
@@ -107,9 +108,11 @@ export function TrainingScreen({
 
                 const status = loading
                   ? "training"
-                  : result
-                    ? "done"
-                    : "pending";
+                  : result?.error
+                    ? "failed"
+                    : result
+                      ? "done"
+                      : "pending";
 
                 return (
                   <ModelTrainingCard
@@ -180,7 +183,9 @@ export function TrainingScreen({
                   </h2>
 
                   <p className="mt-1 text-xs text-muted">
-                    All selected models finished successfully.
+                    {failedCount === 0
+                      ? "All selected models finished successfully."
+                      : `${failedCount} of ${results?.results.length} could not be trained; Results explains why. The others finished.`}
                   </p>
                 </div>
               </div>
@@ -203,9 +208,10 @@ function ModelTrainingCard({
 }: {
   model: ModelSummary;
   index: number;
-  status: "pending" | "training" | "done";
+  status: "pending" | "training" | "done" | "failed";
 }) {
   const isDone = status === "done";
+  const isFailed = status === "failed";
   const isTraining = status === "training";
 
   return (
@@ -250,7 +256,7 @@ function ModelTrainingCard({
               }
             `}
           >
-            {isDone ? "✓" : index + 1}
+            {isDone ? "✓" : isFailed ? "!" : index + 1}
           </div>
 
           <div className="min-w-0">
@@ -287,7 +293,9 @@ function ModelTrainingCard({
             ? "Training…"
             : isDone
               ? "Complete"
-              : "Pending"}
+              : isFailed
+                ? "Not trained"
+                : "Pending"}
         </span>
       </div>
     </div>

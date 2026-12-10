@@ -287,6 +287,11 @@ export interface components {
              * @enum {string}
              */
             dtype: "numeric" | "categorical";
+            /**
+             * Role
+             * @enum {string}
+             */
+            role?: "feature" | "target" | "id" | "date";
             /** Is Target */
             is_target: boolean;
             /** Missing Count */
@@ -311,6 +316,14 @@ export interface components {
             top_value?: string | null;
             /** Top Value Freq */
             top_value_freq?: number | null;
+            /** First Date */
+            first_date?: string | null;
+            /** Last Date */
+            last_date?: string | null;
+            /** Span Days */
+            span_days?: number | null;
+            /** Period */
+            period?: ("month" | "year") | null;
         };
         /** ComparisonEntry */
         ComparisonEntry: {
@@ -383,6 +396,8 @@ export interface components {
             /** Columns */
             columns: components["schemas"]["ColumnSummary"][];
             class_imbalance?: components["schemas"]["ImbalanceInfo"] | null;
+            /** Notes */
+            notes?: string[];
             /** N Original Columns */
             n_original_columns?: number | null;
             /** N Model Features */
@@ -619,6 +634,10 @@ export interface components {
             } | null;
             /** Note */
             note?: string | null;
+            /** Feature Names */
+            feature_names?: string[];
+            /** Error */
+            error?: string | null;
         };
         /** ValidationError */
         ValidationError: {

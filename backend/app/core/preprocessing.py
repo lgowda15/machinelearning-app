@@ -28,6 +28,13 @@ from sklearn.impute import SimpleImputer
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
+from app.core.columns import (
+    ColumnPlan,
+    canonical_labels,
+    parse_dates,
+    plan_columns,
+    to_days,
+)
 from app.core.errors import DataValidationError
 from app.schemas.data import DataType
 from models.group_15_pca.model import PCAModel
@@ -44,6 +51,12 @@ PCA_VARIANCE_THRESHOLD = 0.95
 PCA_OFFER_ABOVE_N_FEATURES = 15
 
 
+_UNSTRATIFIED_NOTE = (
+    "The test share is too small to keep every class in both halves, "
+    "so the rows were split at random."
+)
+
+
 @dataclass
 class _CategoricalEncoding:
     """One fitted encoding for a single categorical column."""
@@ -53,14 +66,21 @@ class _CategoricalEncoding:
     onehot: OneHotEncoder | None = None
     label_map: dict[str, int] = field(default_factory=dict)  # only for "label"
     unseen_code: int = -1  # code assigned to a category not seen at fit time
+    # "gold" / "Gold " / "GOLD" are one category: casefolded+stripped key ->
+    # the most common spelling seen at fit time.
+    canonical: dict[str, str] = field(default_factory=dict)
 
     def feature_names(self) -> list[str]:
         if self.strategy == "onehot":
-            return [f"{self.column}={category}" for category in self.onehot.categories_[0]]
+            return [f"{self.column} = {category}" for category in self.onehot.categories_[0]]
         return [self.column]
 
+    def _canon(self, series: pd.Series) -> pd.Series:
+        text = series.astype(str).str.strip()
+        return text.map(lambda v: self.canonical.get(v.casefold(), v))
+
     def transform(self, series: pd.Series) -> np.ndarray:
-        values = series.astype(str).to_numpy().reshape(-1, 1)
+        values = self._canon(series).to_numpy().reshape(-1, 1)
         if self.strategy == "onehot":
             return self.onehot.transform(values)
         codes = np.array(
@@ -89,13 +109,18 @@ class FittedPreprocessors:
     scaler: StandardScaler | None
     feature_names: list[str]
     pca_transformer: PCAModel | None = None
+    # Columns present in the raw table but not used as features (IDs, the
+    # target): tolerated in new data, never trained on.
+    ignored_columns: list[str] = field(default_factory=list)
+    # date column -> (format, first date). Converted to days since that date.
+    date_columns: dict[str, tuple[str, pd.Timestamp]] = field(default_factory=dict)
 
-    def transform(self, df: pd.DataFrame) -> np.ndarray:
-        """Apply the already-fitted pipeline to new data (no fitting)."""
+    def _prepare(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Column check, then dates -> days and numbers coerced. No fitting."""
         expected = set(self.numeric_columns) | set(self.categorical_columns)
         actual = set(df.columns)
         missing = expected - actual
-        extra = actual - expected
+        extra = actual - expected - set(self.ignored_columns)
         if missing or extra:
             raise DataValidationError(
                 "Columns do not match the columns this model was trained on.",
@@ -104,6 +129,17 @@ class FittedPreprocessors:
                     "unexpected_columns": sorted(extra),
                 },
             )
+        out = df[[c for c in df.columns if c in expected]].copy()
+        for column, (fmt, origin) in self.date_columns.items():
+            out[column] = to_days(out[column], fmt, origin)
+        for column in self.numeric_columns:
+            if column not in self.date_columns:
+                out[column] = pd.to_numeric(out[column], errors="coerce")
+        return out
+
+    def transform(self, df: pd.DataFrame) -> np.ndarray:
+        """Apply the already-fitted pipeline to new data (no fitting)."""
+        df = self._prepare(df)
 
         pieces = []
 
@@ -147,6 +183,8 @@ class PreprocessingResult:
     # The raw (pre-transform) test rows, kept so the UI can show a real example
     # row; None when a caller builds a result without them.
     X_test_raw: pd.DataFrame | None = None
+    # Set when the split had to be unstratified (too few rows per class).
+    split_note: str | None = None
 
 
 def _split_columns(df: pd.DataFrame) -> tuple[list[str], list[str]]:
@@ -156,13 +194,17 @@ def _split_columns(df: pd.DataFrame) -> tuple[list[str], list[str]]:
 
 
 def _fit_categorical_encoding(column: str, train_series: pd.Series) -> _CategoricalEncoding:
-    values = train_series.astype(str)
+    canonical = canonical_labels(train_series)
+    shell = _CategoricalEncoding(column=column, strategy="label", canonical=canonical)
+    values = shell._canon(train_series)
     categories = values.unique().tolist()
 
     if len(categories) <= ONE_HOT_MAX_CARDINALITY:
         encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
         encoder.fit(values.to_numpy().reshape(-1, 1))
-        return _CategoricalEncoding(column=column, strategy="onehot", onehot=encoder)
+        return _CategoricalEncoding(
+            column=column, strategy="onehot", onehot=encoder, canonical=canonical,
+        )
 
     label_map = {category: i for i, category in enumerate(sorted(categories))}
     return _CategoricalEncoding(
@@ -170,16 +212,49 @@ def _fit_categorical_encoding(column: str, train_series: pd.Series) -> _Categori
         strategy="label",
         label_map=label_map,
         unseen_code=len(label_map),
+        canonical=canonical,
     )
 
 
-def _fit_pipeline(X_df: pd.DataFrame) -> tuple[FittedPreprocessors, np.ndarray]:
+def _resolve_plan(X_df: pd.DataFrame, plan: ColumnPlan | None) -> ColumnPlan:
+    return plan if plan is not None else plan_columns(X_df)
+
+
+def _apply_plan(
+    X_df: pd.DataFrame, plan: ColumnPlan,
+) -> tuple[pd.DataFrame, dict[str, tuple[str, pd.Timestamp]], list[str]]:
+    """Drop ID columns and turn date columns into days since the first date
+    (fit-time first date). Returns the table, the date settings to reuse in
+    transform(), and the ignored column names."""
+    ignored = [c for c in X_df.columns if c in plan.dropped]
+    X_df = X_df.drop(columns=ignored)
+    dates: dict[str, tuple[str, pd.Timestamp]] = {}
+    X_df = X_df.copy()
+    for column, fmt in plan.date_columns.items():
+        if column not in X_df.columns:
+            continue
+        parsed = parse_dates(X_df[column], fmt)
+        origin = parsed.min()
+        if pd.isna(origin):
+            origin = pd.Timestamp("1970-01-01")
+        dates[column] = (fmt, origin)
+        X_df[column] = to_days(X_df[column], fmt, origin)
+    return X_df, dates, ignored
+
+
+def _fit_pipeline(
+    X_df: pd.DataFrame, plan: ColumnPlan | None = None,
+) -> tuple[FittedPreprocessors, np.ndarray]:
     """Fit impute -> encode -> scale on X_df; return the fitted pipeline
     together with X_df's own transformed float64 array.
 
     Shared by fit_transform_split (fit on the train split) and
-    fit_reduced_pipeline (fit on the full dataset, for PCA).
+    fit_reduced_pipeline (fit on the full dataset, for PCA). `plan` says
+    which columns are IDs (dropped) and dates (turned into days); without
+    one it is worked out from X_df itself.
     """
+    plan = _resolve_plan(X_df, plan)
+    X_df, date_columns, ignored = _apply_plan(X_df, plan)
     numeric_columns, categorical_columns = _split_columns(X_df)
 
     numeric_imputer = None
@@ -229,11 +304,15 @@ def _fit_pipeline(X_df: pd.DataFrame) -> tuple[FittedPreprocessors, np.ndarray]:
         encodings=encodings,
         scaler=scaler,
         feature_names=feature_names,
+        ignored_columns=ignored,
+        date_columns=date_columns,
     )
     return fitted, X
 
 
-def count_model_features(df: pd.DataFrame, target_column: str | None) -> int:
+def count_model_features(
+    df: pd.DataFrame, target_column: str | None, plan: ColumnPlan | None = None,
+) -> int:
     """Number of columns the models would receive after encoding, before any
     PCA. Fitted on all rows for counting only; nothing trains on this fit.
 
@@ -242,7 +321,7 @@ def count_model_features(df: pd.DataFrame, target_column: str | None) -> int:
     X_df = df.drop(columns=[target_column]) if target_column is not None else df
     if X_df.shape[1] == 0:
         return 0
-    _, X = _fit_pipeline(X_df)
+    _, X = _fit_pipeline(X_df, plan)
     return X.shape[1]
 
 
@@ -252,17 +331,26 @@ def _split_raw(
     data_type: DataType,
     test_size: float,
     random_state: int,
-) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series | None, pd.Series | None]:
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series | None, pd.Series | None, str | None]:
     stratify = y if data_type == "classification" else None
     try:
         if y is not None:
-            return train_test_split(
-                X_df, y, test_size=test_size, random_state=random_state, stratify=stratify,
-            )
+            try:
+                return (*train_test_split(
+                    X_df, y, test_size=test_size, random_state=random_state, stratify=stratify,
+                ), None)
+            except ValueError:
+                if stratify is None:
+                    raise
+                # Too few rows per class to keep class shares equal in both
+                # halves: split at random instead and say so.
+                return (*train_test_split(
+                    X_df, y, test_size=test_size, random_state=random_state,
+                ), _UNSTRATIFIED_NOTE)
         X_train_df, X_test_df = train_test_split(
             X_df, test_size=test_size, random_state=random_state,
         )
-        return X_train_df, X_test_df, None, None
+        return X_train_df, X_test_df, None, None, None
     except ValueError as exc:
         raise DataValidationError(
             f"Could not split the data at test_size={test_size}: {exc}",
@@ -276,6 +364,7 @@ def fit_transform_split(
     data_type: DataType,
     test_size: float = DEFAULT_TEST_SIZE,
     random_state: int = RANDOM_STATE,
+    plan: ColumnPlan | None = None,
 ) -> PreprocessingResult:
     """Split -> impute -> encode -> scale -> cast float64.
 
@@ -289,11 +378,14 @@ def fit_transform_split(
         X_df = df.copy()
         y = None
 
-    X_train_df, X_test_df, y_train_raw, y_test_raw = _split_raw(
+    X_train_df, X_test_df, y_train_raw, y_test_raw, split_note = _split_raw(
         X_df, y, data_type, test_size, random_state,
     )
 
-    fitted, X_train = _fit_pipeline(X_train_df)
+    plan = _resolve_plan(X_df, plan)
+    fitted, X_train = _fit_pipeline(X_train_df, plan)
+    if target_column is not None:
+        fitted.ignored_columns.append(target_column)
     X_test = fitted.transform(X_test_df)
 
     y_train = y_train_raw.to_numpy() if y_train_raw is not None else None
@@ -306,11 +398,14 @@ def fit_transform_split(
         y_test=y_test,
         feature_names=fitted.feature_names,
         fitted=fitted,
-        X_test_raw=X_test_df,
+        X_test_raw=X_test_df.drop(columns=[c for c in fitted.ignored_columns if c in X_test_df]),
+        split_note=split_note,
     )
 
 
-def fit_reduced_pipeline(df: pd.DataFrame, target_column: str | None) -> FittedPreprocessors:
+def fit_reduced_pipeline(
+    df: pd.DataFrame, target_column: str | None, plan: ColumnPlan | None = None,
+) -> FittedPreprocessors:
     """Fit impute -> encode -> scale -> PCA on the FULL dataset (no split).
 
     Deliberate exception to "every fit is on the training split only"
@@ -328,12 +423,14 @@ def fit_reduced_pipeline(df: pd.DataFrame, target_column: str | None) -> FittedP
     (95%) retained variance.
     """
     X_df = df.drop(columns=[target_column]) if target_column is not None else df.copy()
-    fitted, X = _fit_pipeline(X_df)
+    fitted, X = _fit_pipeline(X_df, plan)
+    if target_column is not None:
+        fitted.ignored_columns.append(target_column)
 
     pca = PCAModel(n_components=PCA_VARIANCE_THRESHOLD, random_state=RANDOM_STATE)
     pca.fit(X)
     fitted.pca_transformer = pca
-    fitted.feature_names = [f"principal_component_{i + 1}" for i in range(pca.n_components_in_)]
+    fitted.feature_names = [f"PC{i + 1}" for i in range(pca.n_components_in_)]
     return fitted
 
 
@@ -359,7 +456,7 @@ def split_with_fitted_pipeline(
         X_df = df.copy()
         y = None
 
-    X_train_df, X_test_df, y_train_raw, y_test_raw = _split_raw(
+    X_train_df, X_test_df, y_train_raw, y_test_raw, split_note = _split_raw(
         X_df, y, data_type, test_size, random_state,
     )
 
@@ -376,7 +473,8 @@ def split_with_fitted_pipeline(
         y_test=y_test,
         feature_names=fitted.feature_names,
         fitted=fitted,
-        X_test_raw=X_test_df,
+        X_test_raw=X_test_df.drop(columns=[c for c in fitted.ignored_columns if c in X_test_df]),
+        split_note=split_note,
     )
 
 

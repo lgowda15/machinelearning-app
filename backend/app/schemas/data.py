@@ -32,6 +32,9 @@ Distribution = Annotated[
 class ColumnSummary(BaseModel):
     name: str
     dtype: ColumnKind
+    # How the column is used: a feature, the target, an ID (dropped) or a
+    # date (turned into days since the first date).
+    role: Literal["feature", "target", "id", "date"] = Field(default_factory=lambda: "feature")
     is_target: bool
     missing_count: int
     missing_pct: float
@@ -49,6 +52,13 @@ class ColumnSummary(BaseModel):
     top_value: str | None = None
     top_value_freq: int | None = None
 
+    # Date columns only: the distribution is rows per month (or per year when
+    # the dates span more than 3 years), in date order.
+    first_date: str | None = None
+    last_date: str | None = None
+    span_days: int | None = None
+    period: Literal["month", "year"] | None = None
+
 
 class ImbalanceInfo(BaseModel):
     is_imbalanced: bool
@@ -65,6 +75,8 @@ class DataProfileResponse(BaseModel):
     target_column: str | None = None
     columns: list[ColumnSummary]
     class_imbalance: ImbalanceInfo | None = None
+    # Plain-English notes about what was tidied or set aside at upload.
+    notes: list[str] = Field(default_factory=list)
 
     # Dimensionality reduction state. The server always sets these;
     # default_factory (not a plain default) keeps them optional in the
